@@ -77,6 +77,8 @@ Shared files (the tokens at the top of `app.css`, the spec, the brand doc): say 
 | `BRAND_cognii.md` | Tokens, voice, status colours |
 | `CLAUDE.md` | Short standing instructions Claude Code reads automatically |
 | `server.js` | Express + Socket.IO server; stores media in `data/` |
+| `BACKEND_SUPABASE.md` | Supabase backend for the Expo app: setup, functions, how to connect, tests |
+| `src/`, `supabase/` | Supabase service layer (TypeScript), migrations and its end-to-end test (`npm run test:supabase`) |
 | `public/` | The phone app (plain JS PWA) |
 | `tests/` | Playwright acceptance tests and the screenshot script |
 | `design-prototype.html` | The earlier clickable prototype (one file, sample data) |
