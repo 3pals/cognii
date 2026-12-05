@@ -1,5 +1,5 @@
 // Records the core loop on two phone-sized browsers for the Devpost teaser.
-// Each browser gets its own fake camera, made from the stills in devpost/stills (see make-demo.sh).
+// Each browser gets its own fake camera, made from the stills in devpost/stills (make-demo.sh runs the whole pipeline).
 // Run: node devpost/record-demo.js <y4mDir> <outDir>   → family.webm, parent.webm, beats.json
 const { chromium } = require('@playwright/test');
 const { spawn } = require('child_process');
