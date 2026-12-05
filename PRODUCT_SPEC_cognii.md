@@ -1,6 +1,6 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.7 · 2026-12-05 (hosted on Vercel with Supabase storage; Gilbert’s four screen changes; before that: storyline as a Duolingo-style path; an album unlocks every 10 moments; the team board's Avatar v3 replaces the Kin orb and appears on the parent's quiet home)
+**Version:** 1.8 · 2026-12-05 (the parent sees the camera while watching: own live picture, a clock, and "I'm done" after 3 s; before that: hosted on Vercel with Supabase storage; Gilbert’s four screen changes; before that: storyline as a Duolingo-style path; an album unlocks every 10 moments; the team board's Avatar v3 replaces the Kin orb and appears on the parent's quiet home)
 **Earlier:** 1.5 · 2026-12-05 (Cindy's visual identity summary and Gilbert's screen feedback: 6-step onboarding, "Camera and sound on", tick + name when shared, a still family photo at home, the phone's own camera and library)
 **Earlier:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
 **Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
@@ -42,7 +42,7 @@ Turn a family photo into a captured, saved, shareable moment of recognition and 
 | Screen | Primary action |
 | --- | --- |
 | Senior · Home | **Tap to see** (something new) or **Tap for a memory** (nothing new: replays a favourite). One tap plays the memory **and** starts camera + mic, so the first moment of recognition is captured. |
-| Senior · Playing | No button for the first 15 seconds (tremor double-taps), then a grey **I'm done**. The story also ends by itself. |
+| Senior · Playing | No button for the first 3 seconds (tremor double-taps), then a grey **I'm done** that ends the watching and the recording. The story also ends by itself. |
 | Senior · Done | No button. The key shows a tick and the sender's name; tap anywhere or wait 3 seconds to return home. |
 | Family · Storyline | Play a reaction (per entry). Screen-level: **Share a memory** |
 | Family · Share | One button that changes with the step: **Choose photos** → **Add details** → **Preview for Dad** → **Send to Dad** |
@@ -64,7 +64,7 @@ Turn a family photo into a captured, saved, shareable moment of recognition and 
 4. Family sees **Preview for Dad** exactly as Dad will see it → **Send to Dad**. Toast: "Sent to Dad."
 5. Senior's screen: the orb shows Maya's selfie (or her initial) in a thick dark ring (not the photo, so the first look happens on camera), "Your daughter Maya sent you photos" → **Tap to see**. Under the button: "Maya will see your face and hear your voice."
 6. One tap (with a soft tap sound): the memory fills the screen, the front camera and mic record, and "Camera and sound on" is always visible.
-7. The story ends (or they tap **I'm done** after 15 s) → the key with a tick and "Maya" → home after 3 s.
+7. The story ends (or they tap **I'm done**, there after 3 s) → the key with a tick and "Maya" → home after 3 s.
 8. Family storyline: the entry flips from **Not seen yet** to **Reacted**, with the clip, its length, the time, and "Watched once".
 
 ### B. Nothing new today
@@ -122,9 +122,9 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
 1. **Type scale (senior)** (1.4): Atkinson Hyperlegible 400/700, **28px minimum**. Day name 34/700, date line 28/400, sentence 30/700, key word 30/700, caption 32/700, sender and hint 28/400, "Camera and sound on" chip 28/700 (wraps to two lines on narrow phones rather than shrinking). *Reason:* older eyes and cognitive load. Precedence rule 1 (user workflow) beats the 14px body default.
 2. **The key (senior)** (1.4, replaces the full-width 96px button): the app icon made big enough to press. Brick rounded square with 25% corners, `min(200px, 52vw, 26dvh)`, centred in the lower third, ivory ii glyph, a solid darker base 7% of its height, the word underneath. *Reason:* the identity board ("the brand is the thing you tap"); tremor and low dexterity, so far above the 44pt floor. "I'm done" stays a full-width 96px secondary button (sand fill, 3px charcoal outline).
 3. **The orb** (changed in 1.3): a still circle is the senior home's single focal point. Idle: warm fill, 3px dark outline, a heart. Something new: the sender's selfie inside an 8px near-black ring, arriving once with a slow 1.2s fade (no loop). No blue, no glow, no breathing. *Reason:* ICP colour study (override 9): blue perception fades first, glows and looping motion can be read as objects or movement. It replaces text the senior can't process.
-4. **No navigation, no status pills, no numbers on the senior screen**, except the date in the orientation line ("Saturday · Morning · December 5"). *Reason:* the senior reacts, they don't read or choose; the date is a standard dementia orientation aid.
+4. **No navigation, no status pills, no numbers on the senior screen**, except the recording clock while the camera is on (1.8) and the date in the orientation line ("Saturday · Morning · December 5"). *Reason:* the senior reacts, they don't read or choose; the date is a standard dementia orientation aid.
 5. **Recording** (1.4): a 4px charcoal frame and a charcoal chip with an ivory dot and the words "Camera and sound on" (28px, 1.5). No red: the parent's screen has three colours and brick is reserved for the key. Still the word every time, never colour alone. *Reason:* universal convention; the brand `--rec` red is too dark to see on the chip. It is a temporary state, not a status pill.
-6. **"I'm done" hidden for 15 s after playback starts** (design panel round 2), then shown as a grey secondary button. *Reason:* tremor double-taps would end the clip at once, and a visible button reads as "press me" before reactions build.
+6. **"I'm done" hidden for 3 s after playback starts** (was 15 s until 1.8; Edward: the person must be able to end the recording when they want), then shown as a grey secondary button. *Reason:* tremor double-taps would end the clip at once, and a visible button reads as "press me" before reactions build.
 7. **Onboarding and family nudges follow Duolingo patterns** (Edward, Dec 5): chunky 16px buttons with a 4px bottom edge, flat mascot (no gradient, 1.5), gold streak colour, confetti on milestones, toasts may celebrate. *Reason:* Edward's brief; onboarding has to feel encouraging. The parent's screen stays calm.
 8. **Motion follows Apple**: spring easing on screens, sheets, toasts and progress; press-to-shrink (0.97) on buttons; everything stops under reduced motion. (Family app and onboarding only; the parent's screen follows 9.)
 9. **The parent's screen follows the ICP colour study** (Edward, Dec 5), with the colours from identity v0.2 (1.4). Brightness contrast, not hue, is the lever. **Three colours only: ivory `#FBF6EE`, charcoal `#2A2630`, brick `#9E3524`.** The values below were 1.3's and are replaced by these (text 13.8:1 day / 11.8:1 evening `#F1E4D0`; brick key 6.5:1, ivory label on brick 6.5:1, below the study's 10:1 text target but chosen by the identity for a 30px bold word; check in user testing):
@@ -136,6 +136,12 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
    - Each memory is the hero: one at a time, large, `object-fit: contain` on the plain warm field, never tinted or filtered, **no Ken Burns zoom** (removed in 1.3).
    - Colour is never the only cue: every state also has a word.
    *Reason:* dementia weakens faint light/dark discrimination early and blue perception fades first; busy or moving visuals can be misread as objects, holes or movement. Claims that specific colours calm or agitate are mostly unproven, so **test with real users at different stages before the palette is locked.**
+
+## Decisions in 1.8 (Dec 5)
+- **The parent can see the camera** (Edward): while a memory plays, a bar sits above it, never on top of it. Camera on: a charcoal bar with the person's own live picture (small, mirrored like a mirror), the words "Camera and sound on", and a clock counting how long the camera has been on ("0:07"). Camera off (the family paused recording, or the camera would not start): an outlined bar with a crossed-out camera and "Camera off". Either way the screen always says which it is.
+- **The clock** is a second number allowed on the parent's screen, next to the date. It only shows while the camera is on.
+- **Ending early** (Edward): "I'm done" now appears after 3 seconds instead of 15, and ends both the watching and the recording. The 3 seconds stay so a shaky double tap on "Tap to see" cannot end the clip at once.
+- **To test with real users**: some people with later-stage dementia do not recognise their own face on a screen and can find it unsettling. If that shows up in testing, the fallback is the bar without the picture (words and clock only).
 
 ## Decisions in 1.7 (Dec 5)
 - **Hosted on Vercel** (Edward): the app runs at https://cognii-alpha.vercel.app, free tiers only (Vercel Hobby + Supabase Free). The same `server.js` runs two ways. Local (`npm start`): files on disk and Socket.IO, as before. Cloud (Vercel, when `COGNII_STORE_URL` is set): a serverless function has no disk and no open sockets, so family state is one row per family in Supabase (`web_families`), photos, videos and clips go from the phone straight to a private Supabase Storage bucket with a one-time upload link, and phones ask the server for news once a second instead of holding a socket. Expect a photo to reach the parent's screen in about 3 seconds on Vercel (under 1 second locally).
@@ -182,7 +188,7 @@ From Cindy's "Cognii Visual Identity Summary" and Gilbert's "Cognii screens — 
 ## Decisions in 1.3 (Dec 5)
 - Parent setup ends with **one** Start tap: it unlocks sound and the wake lock and goes straight to the parent's home (v1 needed two taps).
 - Parent playback: the memory is drawn hidden inside the tap (so iPhone allows sound) and revealed only once the camera is recording, so the first look is captured.
-- Photos end at 12 s, before "I'm done" would appear at 15 s; videos show it after 15 s.
+- Photos end by themselves at 12 s; "I'm done" is there from 3 s for photos and videos (1.8).
 - Uploads retry by themselves (memory: 3 tries; reaction: 5 tries with backoff); a reaction that never arrives falls back to **Seen · camera off**.
 - If the parent's screen disconnects mid-watch, **Watching now** goes back to **Not seen yet**.
 - Family phones show a quiet "Offline. Reconnecting…" banner; the parent's screen never shows connection problems.

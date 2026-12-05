@@ -266,9 +266,18 @@ html[data-mode=parent].eve{--sn-bg:var(--evening);--sn-quiet:#E2D3BC}  /* evenin
 .stage img,.stage video{transition:opacity .6s var(--ease)}
 .stage.pending img,.stage.pending video{opacity:0}  /* hidden until the camera is recording: the first look is captured */
 .stage.recording::after{content:"";position:absolute;inset:0;border:4px solid var(--sn-text);border-radius:inherit;pointer-events:none;z-index:2}
-.rec{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:12px;background:var(--sn-text);color:var(--sn-bg);font-size:28px;font-weight:700;line-height:1.15;padding:8px 14px;border-radius:14px;z-index:3;text-wrap:balance}
-.rec i{flex:none}
-.rec i{width:16px;height:16px;border-radius:50%;background:var(--sn-bg)}
+/* Camera bar, above the memory. On: charcoal, with the person's own live picture, the words and a running clock.
+   Off: outlined, with a crossed-out camera. Same three colours as the rest of the parent's screen. */
+.cam-bar{flex:none;display:flex;align-items:center;gap:12px;min-height:88px;padding:8px 16px 8px 8px;border-radius:20px}
+.cam-bar.on{background:var(--sn-text);color:var(--sn-bg)}
+.cam-bar.off{background:var(--sn-quiet);color:var(--sn-text);border:3px solid var(--sn-text)}
+.cam-me{flex:none;width:72px;height:72px;border-radius:14px;object-fit:cover;background:var(--sn-quiet);border:3px solid var(--sn-bg);transform:scaleX(-1)}
+.cam-bar.off .cam-me{display:grid;place-items:center;transform:none;border:0;background:none}
+.cam-me svg.i{width:40px;height:40px;stroke-width:2.2}
+.rec,.cam-say{flex:1;min-width:0;font-size:28px;font-weight:700;line-height:1.15;text-wrap:balance}
+.cam-time{flex:none;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+/* Phone on its side: the key moves beside the memory instead of under it, so the memory keeps its height. */
+@media (orientation:landscape) and (max-height:500px){.sn:has(>.sn-view){flex-direction:row;align-items:flex-end;gap:16px}.sn:has(>.sn-view)>.sn-view{align-self:stretch;min-width:0}.sn:has(>.sn-view)>div:last-child{flex:none;width:220px}}
 .sn-caption{margin:0;font-size:32px;font-weight:700;line-height:1.15;text-wrap:balance}
 .sn-from{margin:4px 0 0;font-size:28px}
 .start-screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}

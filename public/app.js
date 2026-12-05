@@ -10,7 +10,7 @@ const P = {
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
   left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   flip:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/>', heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-  story:'<path d="M12 3v6"/><circle cx="12" cy="12" r="3"/><path d="M12 15v6"/>', square:'<rect x="5" y="5" width="14" height="14" rx="2"/>', pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
+  story:'<path d="M12 3v6"/><circle cx="12" cy="12" r="3"/><path d="M12 15v6"/>', camOff:'<path d="m2 2 20 20"/><path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"/><path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"/><path d="M14.12 15.12A3 3 0 1 1 9.88 10.88"/>', square:'<rect x="5" y="5" width="14" height="14" rx="2"/>', pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
   lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
   tablet:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/>', spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>', send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'
@@ -117,7 +117,8 @@ function route() {
   if (ME.role === 'parent' && ME.code) { location.replace('#parent'); return parentApp(); }
   welcome();
 }
-window.addEventListener('hashchange', route);
+// While a memory is playing the camera may be on: a back gesture must not swap the screen out from under the recording.
+window.addEventListener('hashchange', () => { if (['starting', 'playing', 'ending'].includes(PS.state)) { history.replaceState(null, '', '#parent'); return; } route(); });
 
 function welcome() {
   stopAll();
@@ -796,11 +797,21 @@ async function watch(mid) {
   }
   PS.state = 'playing';
   const stage = app.querySelector('.stage');
-  if (capturing) { stage.classList.add('recording'); stage.insertAdjacentHTML('afterbegin', '<div class="rec" role="status"><i></i>Camera and sound on</div>'); }
+  // The camera bar sits above the memory, never on top of it. On: the person sees their own live picture, the words
+  // and a clock of how long the camera has been on. Off (recording paused, or the camera would not start): it says so.
+  if (capturing) {
+    stage.classList.add('recording');
+    stage.insertAdjacentHTML('beforebegin', '<div class="cam-bar on"><video class="cam-me" muted playsinline autoplay aria-label="You, on camera now"></video><div class="rec" role="status">Camera and sound on</div><span class="cam-time" role="timer" aria-label="Camera on for">0:00</span></div>');
+    const me = app.querySelector('.cam-me'); me.muted = true; /* they must never hear their own microphone */ me.srcObject = PS.stream; me.play().catch(() => {});
+    const clock = app.querySelector('.cam-time');
+    PS.timers.push(setInterval(() => { const s = Math.floor((Date.now() - PS.t0) / 1000); clock.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500));
+  } else stage.insertAdjacentHTML('beforebegin', `<div class="cam-bar off" role="status"><span class="cam-me">${ic('camOff')}</span><div class="cam-say">Camera off</div></div>`);
   stage.classList.remove('pending');
   const done = app.querySelector('[data-done]');
   done.addEventListener('click', () => finishWatch(), { once: true });
-  PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 15000));
+  // "I'm done" ends the watching and the recording whenever they like. It waits 3 s so a shaky double tap on
+  // "Tap to see" cannot end the clip at once.
+  PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 3000));
   PS.timers.push(setTimeout(() => finishWatch(), 120000));
   if (v) {
     try { v.currentTime = 0; } catch {}
@@ -833,7 +844,9 @@ async function finishWatch() {
   let captured = false;
   if (PS.rec) {
     const rec = PS.rec, secs = (Date.now() - PS.t0) / 1000;
-    const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(PS.chunks, { type: (rec.mimeType || 'video/mp4').split(';')[0] })); try { rec.stop(); } catch { res(null); } });
+    // If the phone already ended the recording (a call came in, another app took the camera), "stop" has fired and
+    // will not fire again: finish with what was recorded. A 2 s safety net covers a stop event that never arrives.
+    const blob = await new Promise((res) => { const fin = () => res(new Blob(PS.chunks, { type: (rec.mimeType || 'video/mp4').split(';')[0] })); if (rec.state === 'inactive') return fin(); rec.onstop = fin; try { rec.stop(); } catch { res(null); } setTimeout(fin, 2000); });
     PS.stream.getTracks().forEach((t) => t.stop()); PS.rec = null; PS.stream = null;
     if (blob && blob.size) { captured = true;
       uploadRetry(`/api/families/${ME.code}/memories/${m.id}/reactions?len=${secs.toFixed(1)}`, blob)

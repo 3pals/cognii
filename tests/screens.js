@@ -47,7 +47,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await fam.locator('#shut').click(); await fam.locator('[data-p="Remember this?"]').click(); await shot(fam, '14-review');
       await fam.locator('[data-c=send]').click(); await wait(300); await shot(fam, '15-sent');
       await shot(par, '26-parent-new');
-      await par.getByRole('button', { name: 'Tap to see' }).click(); await wait(600); await shot(fam, '16-watching', true); await shot(par, '27-parent-playing');
+      await par.getByRole('button', { name: 'Tap to see' }).click(); await wait(600); await shot(fam, '16-watching', true); await wait(3200); await shot(par, '27-parent-playing'); await par.setViewportSize({ width: 844, height: 390 }); await wait(300); await shot(par, '27b-parent-playing-landscape'); await par.setViewportSize({ width: 390, height: 844 });
       await par.locator('.key.static').waitFor({ timeout: 16000 }); await shot(par, '28-parent-done');
       await fam.locator('.pill', { hasText: 'Reacted' }).waitFor(); await wait(1500); await shot(fam, '17-storyline-reacted', true);
       await par.locator('.sn-still img').waitFor({ timeout: 8000 }); await shot(par, '29-parent-home-photo');

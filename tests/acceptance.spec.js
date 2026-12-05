@@ -77,6 +77,9 @@ test('3. family takes a photo with a caption and sends it; the orb lights up wit
 test('4. parent taps Tap to see; family shows Watching now within 2 s', async () => {
   await par.getByRole('button', { name: 'Tap to see' }).click();
   await expect(par.locator('.rec')).toHaveText('Camera and sound on');
+  // the parent sees their own live picture and a clock of how long the camera has been on
+  await par.waitForFunction(() => document.querySelector('video.cam-me')?.videoWidth > 0);
+  await expect(par.locator('.cam-time')).toHaveText(/^0:0[1-9]$/, { timeout: T(5000) });
   await expect(par.locator('.sn-caption, .sn-from')).toHaveCount(0);   // the media is the focus: no words under it
   // the memory stays hidden while the camera is starting, so the first look is captured
   const hiddenWhilePending = await par.evaluate(() => { const st = document.querySelector('.stage'); const m = st.querySelector('img,video'); m.style.transition = 'none'; st.classList.add('pending');
@@ -115,7 +118,10 @@ test('6. hold-to-record video works and the parent screen plays it with sound', 
   await par.getByRole('button', { name: 'Tap to see' }).click();
   await par.waitForFunction(() => { const v = document.querySelector('#mv'); return v && !v.paused && v.currentTime > 0.3; }, null, { timeout: T(8000) });
   expect(await par.locator('#mv').evaluate((v) => v.muted)).toBe(false);
-  await expect(par.locator('.key.static')).toBeVisible({ timeout: T(20_000) });
+  // "I'm done" is there after 3 s, and ends the watching and the recording early
+  await expect(par.locator('[data-done]')).toBeVisible({ timeout: T(5000) });
+  await par.locator('[data-done]').click();
+  await expect(par.locator('.key.static')).toBeVisible({ timeout: T(5000) });
   await expect(memRow(fam, 'A little video').locator('.pill')).toHaveText('Reacted', { timeout: T(5000) });
 });
 
@@ -162,6 +168,8 @@ test('9. pause recording: parent watches, no clip, status Seen · camera off', a
   await par.getByRole('button', { name: 'Tap to see' }).click();
   await expect(par.locator('.stage img')).toBeVisible();
   await expect(par.locator('.rec')).toHaveCount(0);
+  await expect(par.locator('.cam-bar.off')).toHaveText('Camera off');   // the screen says the camera is off
+  await expect(par.locator('video.cam-me')).toHaveCount(0);
   await expect(par.locator('.sn-say')).toHaveText(/Good (morning|afternoon|evening), Roberto/, { timeout: T(16_000) });   // camera off: straight home
   await expect(par.locator('.sn-still img')).toBeVisible();   // nothing new: a still family photo instead of the empty orb
   await fam.locator('[data-tab=story]').click();
