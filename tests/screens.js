@@ -17,7 +17,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const errors = [];
   try {
-    for (const scheme of ['light', 'dark']) {
+    for (const scheme of ['light']) {
       const mk = async (n) => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme, permissions: ['camera', 'microphone'], baseURL: BASE });
         const p = await c.newPage(); p.on('pageerror', (e) => errors.push(`${n}: ${e.message}`)); p.on('console', (m) => m.type() === 'error' && errors.push(`${n}: ${m.text()}`)); return p; };
       const fam = await mk('family'), par = await mk('parent');
@@ -56,6 +56,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await fam.keyboard.press('Escape');
       await fam.locator('[data-tab=people]').click(); await shot(fam, '19-family-tab', true);
       await fam.locator('[data-reset]').click(); await shot(fam, '19b-reset-confirm', true);
+      await fam.locator('[data-tab=story]').click();
+      for (let i = 2; i <= 11; i++) { await fam.locator('.cam-tab').click(); await fam.locator('#nat').setInputFiles(path.join(__dirname, '..', 'public', 'icon-512.png')); await fam.locator('#cap').fill('Moment ' + i); await fam.locator('[data-c=send]').click(); if (i === 10) await shot(fam, '30-album-unlocked'); await fam.locator('.tl-item', { hasText: 'Moment ' + i }).first().waitFor(); }
+      await wait(2500); await shot(fam, '31-storyline-path', true);
+      await fam.locator('[data-album="1"]').click(); await shot(fam, '32-album');
+      await fam.locator('.sheet .alb-tile').first().click(); await shot(fam, '33-moment'); await fam.keyboard.press('Escape');
       for (const p of [fam, par]) { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) errors.push(`${scheme}: horizontal scroll ${over}px`); }
       await fam.context().close(); await par.context().close();
     }

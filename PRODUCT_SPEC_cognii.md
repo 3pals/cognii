@@ -1,6 +1,7 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.5 · 2026-12-05 (Cindy's visual identity summary and Gilbert's screen feedback: 6-step onboarding, "Camera and sound on", tick + name when shared, a still family photo at home, the phone's own camera and library)
+**Version:** 1.6 · 2026-12-05 (storyline as a Duolingo-style path; an album unlocks every 10 moments; the team board's Avatar v3 replaces the Kin orb and appears on the parent's quiet home)
+**Earlier:** 1.5 · 2026-12-05 (Cindy's visual identity summary and Gilbert's screen feedback: 6-step onboarding, "Camera and sound on", tick + name when shared, a still family photo at home, the phone's own camera and library)
 **Earlier:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
 **Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
 **Earlier:** 1.2 · 2026-12-05 (named Cognii; live two-phone app; Duolingo-style onboarding; Apple-style motion)
@@ -135,6 +136,13 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
    - Each memory is the hero: one at a time, large, `object-fit: contain` on the plain warm field, never tinted or filtered, **no Ken Burns zoom** (removed in 1.3).
    - Colour is never the only cue: every state also has a word.
    *Reason:* dementia weakens faint light/dark discrimination early and blue perception fades first; busy or moving visuals can be misread as objects, holes or movement. Claims that specific colours calm or agitate are mostly unproven, so **test with real users at different stages before the palette is locked.**
+
+## Decisions in 1.6 (Dec 5)
+- **The storyline is a path** (Edward: like Duolingo's course path). One round node per moment with its photo, zig-zagging down the page, newest at the top. Beside each node: caption, sender, time, the status pill and the parent's reaction clip. Day names are small sand labels. Tap a node to open the moment full size, with **Watch Dad's reaction** when there is one.
+- **Albums** (Edward): every 10 moments the family sends close an **album**. The send that completes it shows "Album 1 unlocked!" with confetti, and the album sits on the path as a brick-edged card: tap it for a grid of its 10 moments with dates, times and a heart on each one the parent reacted to. The next album waits at the top of the path, locked, with a progress bar ("3 of 10 moments · 7 more to open it"). Albums are counted per family, across all members, photos and videos alike. The number per album is one constant (`ALBUM` in `public/app.js`).
+- **Avatar v3** (team board "Cognii logo draft and visual identity"): Kin is now one figure from the ii logo in brick, with ivory eyes and charcoal pupils. It breathes slowly; tap it and it wriggles, laughs (a soft four-note "ha-ha"), and the phone buzzes once. Drawn flat: the board's ceramic shading is left out to keep the "no gradients or gloss" rule.
+- **The avatar on the parent's screen**: only on the quiet home, when nothing is new and there is no family photo to show yet. Never on top of a photo. This replaces the heart orb and changes the old rule "no mascot on the parent's screen" (the board designed v3 for seniors). The slow breathing is the one looping motion allowed there; it stops under reduced motion. **Still to test with real users**, as the board itself says: some may find the wriggle or sound startling.
+- **Live for the demo**: the app runs from this branch on the laptop behind a free Cloudflare quick tunnel (https, so both cameras work). The link changes each time the tunnel restarts, and the laptop must stay on. A permanent host is still an open decision.
 
 ## Decisions in 1.5 (Dec 5)
 From Cindy's "Cognii Visual Identity Summary" and Gilbert's "Cognii screens — family and parent" feedback.

@@ -18,9 +18,9 @@ Tests: `npm test` (acceptance, MASTER_PROMPT §12) and `node tests/screens.js` (
 
 ## Rules
 - Extend v1. Don't rewrite it.
-- The parent's screen: one sentence, one 96px button, no menus, no numbers except the date, no mascot or confetti.
+- The parent's screen: one sentence, one 96px button, no menus, no numbers except the date, no confetti. The avatar appears only on the quiet home (nothing new, no photo yet), never over a photo.
 - Identity v0.2 (`BRAND_cognii.md` §02): ivory, charcoal, brick. Brick only on the one key per screen and the logo's dot. Atkinson Hyperlegible; Nunito for the wordmark only. Light only, no dark mode. Buttons are keys with a solid base, never blur shadows.
-- The parent's screen: three colours only, 28px text minimum, the `--sn-*` tokens, no blue, glow, shadow, pulsing or looping motion.
+- The parent's screen: three colours only, 28px text minimum, the `--sn-*` tokens, no blue, glow, shadow, pulsing or looping motion (one exception, spec 1.6: the avatar's slow breathing on the quiet home, off under reduced motion).
 - Recording is never secret: the camera runs only while a memory plays, and "Camera and sound on" is always on screen.
 - Status = pill with icon + word, five locked colours. One primary action per screen.
 - No new colours, fonts or one-off styles without adding a token.

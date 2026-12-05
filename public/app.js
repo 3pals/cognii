@@ -43,18 +43,26 @@ const pickMime = (video = true) => { const c = video ? ['video/mp4;codecs=avc1,m
 
 /* ---------- Kin, the mascot (original character: a little orb with a face) ---------- */
 let kinN = 0;
+// Kin (team board "Avatar v3"): one figure from the ii logo in brick, ivory eyes, charcoal pupils. Flat, no gradient.
+// It breathes slowly; tap it and it wriggles, laughs and buzzes once (see the .kin click handler below).
 function kin(mood = 'happy', cls = '') {
   kinN++;
-  const ink = '#2A2630';
-  const mouth = mood === 'cheer' ? `<path d="M44 70 Q60 92 76 70 Z" fill="${ink}"/>`
-    : mood === 'wow' ? `<ellipse cx="60" cy="76" rx="7" ry="8" fill="${ink}"/>` : `<path d="M46 72 Q60 84 74 72" stroke="${ink}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  const eyes = mood === 'cheer' ? `<path d="M38 54 Q45 46 52 54M68 54 Q75 46 82 54" stroke="${ink}" stroke-width="5" fill="none" stroke-linecap="round"/>`
-    : `<g class="eye"><ellipse cx="45" cy="55" rx="6" ry="8" fill="${ink}"/></g><g class="eye"><ellipse cx="75" cy="55" rx="6" ry="8" fill="${ink}"/></g>`;
-  // Kin (identity v0.3): a sand orb with a charcoal outline and face. Warm, flat, no blue, no gradient.
-  return `<svg class="kin ${cls}" viewBox="0 0 120 124" aria-hidden="true"><ellipse cx="60" cy="116" rx="30" ry="5" fill="rgba(42,38,48,.10)"/>
-  <circle cx="60" cy="62" r="46" fill="#EADFCF" stroke="${ink}" stroke-width="4"/>
-  <circle cx="34" cy="72" r="6" fill="#9E3524" opacity=".22"/><circle cx="86" cy="72" r="6" fill="#9E3524" opacity=".22"/>${eyes}${mouth}</svg>`;
+  const iv = '#FBF6EE', ink = '#2A2630', br = '#9E3524';
+  const smileEyes = `<path d="M43 33 Q50 24 57 33M63 33 Q70 24 77 33" stroke="${iv}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  const openMouth = `<path d="M49 42h22c0 9-5 13-11 13s-11-4-11-13z" fill="${iv}"/>`;
+  const eyes = `<g class="eye"><ellipse cx="50" cy="30" rx="6.5" ry="8.5" fill="${iv}"/><ellipse cx="51" cy="32" rx="3.2" ry="4.2" fill="${ink}"/></g><g class="eye"><ellipse cx="70" cy="30" rx="6.5" ry="8.5" fill="${iv}"/><ellipse cx="71" cy="32" rx="3.2" ry="4.2" fill="${ink}"/></g>`;
+  const mouth = mood === 'wow' ? `<ellipse cx="60" cy="48" rx="5" ry="6" fill="${iv}"/>` : `<path d="M51 45 Q60 53 69 45" stroke="${iv}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  return `<svg class="kin ${cls}" viewBox="0 0 120 124" role="img" aria-label="Kin"><ellipse cx="60" cy="119" rx="26" ry="4" fill="rgba(42,38,48,.14)"/>
+  <g class="kin-fig"><rect x="38" y="68" width="44" height="50" rx="22" fill="${br}"/><circle cx="60" cy="34" r="30" fill="${br}"/>
+  <g class="f-rest">${mood === 'cheer' ? smileEyes + openMouth : eyes + mouth}</g><g class="f-laugh">${smileEyes}${openMouth}</g></g></svg>`;
 }
+function laughSound() { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = actx || new AC(); actx.resume(); const now = actx.currentTime;
+  [620, 560, 520, 470].forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; const t = now + i * .16;
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .82, t + .12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.08, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .13);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + .15); }); } catch {} }
+document.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('.kin'); if (!k || k.classList.contains('tickle')) return;
+  k.classList.add('tickle'); laughSound(); haptic([30, 50, 30]); setTimeout(() => k.classList.remove('tickle'), 1600); });
 function confetti(n = 80) {
   const c = document.createElement('div'); c.className = 'confetti';
   const cols = [BRAND.brick, BRAND.charcoal, '#6B6258', '#D9CAB3', '#EADFCF'];
@@ -370,26 +378,37 @@ function renderFamily() {
   app.innerHTML = `<div class="fam">${famTab === 'story' ? storyline(f) : people(f)}</div>${nav}`;
   app.querySelectorAll('.tl-item[data-id]').forEach((el) => seenRows.add(el.dataset.id));
 }
+const ALBUM = 10;   // moments per album
+const shortDate = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const albumSet = (f, k) => f.memories.slice().sort((a, b) => a.sentAt - b.sentAt).slice((k - 1) * ALBUM, k * ALBUM);
 function storyline(f) {
   const cn = f.parent.callName; const st = f.streak;
   const last = f.reactions.slice().sort((a, b) => b.at - a.at)[0]; const lm = last && f.memories.find((m) => m.id === last.memoryId);
   const mine = (f.members.find((m) => m.id === ME.memberId) || {});
   const loves = f.parent.loves || []; const idea = PROMPTS[loves[(new Date().getDate()) % (loves.length || 1)]] || 'Your view right now';
   const mems = f.memories.slice().sort((a, b) => b.sentAt - a.sentAt);
-  let rows = '', lastLbl = '';
-  for (const m of mems) {
+  // The storyline is a winding path, newest at the top. Every ${ALBUM} moments close an album; the next one waits, locked, above.
+  const total = mems.length; const zig = [0, 26, 44, 26]; let rows = '', lastLbl = '';
+  if (total) { const have = total % ALBUM, k = Math.floor(total / ALBUM) + 1;
+    rows += `<div class="alb-row locked" style="--o:${zig[3]}px"><span class="alb-node">${ic('lock')}</span><div class="tl-body"><div class="tl-t">Album ${k}</div>
+      <div class="tl-m">${have} of ${ALBUM} moments · ${ALBUM - have} more to open it</div><div class="prog alb-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${ALBUM}" aria-valuenow="${have}" aria-label="Album ${k} progress"><i style="width:${have / ALBUM * 100}%"></i></div></div></div>`; }
+  mems.forEach((m, i) => {
+    const ci = total - 1 - i;
+    if ((ci + 1) % ALBUM === 0) { const k = (ci + 1) / ALBUM, set = albumSet(f, k);
+      rows += `<button class="alb-row" data-album="${k}" style="--o:${zig[(i + 3) % 4]}px"><span class="alb-node">${mediaTag(set[0])}<span class="alb-ico">${ic('image')}</span></span><span class="tl-body"><span class="tl-t">Album ${k}</span>
+        <span class="tl-m">${ALBUM} moments · ${shortDate(set[0].sentAt)} – ${shortDate(set[ALBUM - 1].sentAt)}</span><span class="alb-open">Open album</span></span></button>`; }
     const l = dayLabel(m.sentAt); if (l !== lastLbl) { rows += `<div class="tl-day">${l}</div>`; lastLbl = l; }
-    const r = reactionsFor(m.id)[0]; const by = memberById(m.from);
-    rows += `<div class="tl-item" data-id="${m.id}" style="${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><div class="thumb">${mediaTag(m)}</div><div style="flex:1">
-      <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}</div></div>
-      ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div>`;
-  }
+    const r = reactionsFor(m.id)[0]; const by = memberById(m.from); const title = m.caption || (m.kind === 'video' ? 'A video' : 'A photo');
+    rows += `<div class="tl-item" data-id="${m.id}" style="--o:${zig[i % 4]}px;${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><button class="node st-${m.status}" data-mem="${m.id}" aria-label="Open ${esc(title)}">${mediaTag(m)}${m.kind === 'video' ? `<span class="node-pl">${ic('play')}</span>` : ''}</button><div class="tl-body">
+      <div class="tl-t">${esc(title)}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}
+      ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div></div></div>`;
+  });
   return `<div class="fam-head"><div><h1 class="title">${mark()}Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
    <div class="ctx"><span class="dot ${f.parentOnline ? 'on' : ''}"></span>${esc(cn)}’s screen is ${f.parentOnline ? 'on' : 'off'}${f.paused ? ' · recording paused' : ''}</div>
    ${last ? `<div class="card hero"><div class="lbl">${esc(cn)}’s latest reaction</div><button class="react-row" data-react="${last.id}"><span class="face"><video src="${last.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc((lm && lm.caption) || 'Your memory')}</b><span class="s">${dayLabel(last.at)}, ${fmtT(last.at)} · ${len(last.len)}</span></span></button></div>` : ''}
    ${!loves.length && !ME.lovesSkip ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">Ideas for what to send</div><b>What does ${esc(cn)} love?</b></div><button class="btn btn-secondary" data-loves>Pick</button></div>` : ''}
    ${!st.sharedToday && (loves.length || ME.lovesSkip) ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">${st.days ? `Share today to keep your ${st.days}-day streak` : 'Today’s idea'}</div><b>${esc(idea)}</b></div><button class="btn btn-primary" data-cam aria-label="Open camera">${ic('camera')}</button></div>` : ''}
-   ${mems.length ? `<div class="sec-h"><h2>Memories</h2></div><div class="card">${rows}</div>`
+   ${mems.length ? `<div class="sec-h"><h2>Memories</h2><span class="tl-m" style="margin:0">${total} ${total === 1 ? 'moment' : 'moments'}</span></div><div class="path">${rows}</div>`
      : `<div class="card empty">${kin('happy')}<p>Send ${esc(cn)} your first photo or video. Their reaction will appear here.</p><button class="btn btn-primary chunky" data-cam>${ic('camera')}Open camera</button></div>`}`;
 }
 function people(f) {
@@ -414,7 +433,7 @@ function people(f) {
 }
 app.addEventListener('click', async (e) => {
   if (!app.querySelector('.fam')) return;
-  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes],[data-loves]'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes],[data-loves],[data-mem],[data-album]'); if (!t) return;
   haptic(8);
   const box = $('#resetBox');
   if (t.hasAttribute('data-reset')) { box.innerHTML = `<div class="confirm" role="alert"><span>Delete every memory and clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-reset-keep>Keep them</button><button class="btn btn-danger" data-reset-yes>Reset demo</button></div></div>`; box.querySelector('[data-reset-keep]').focus(); return; }
@@ -423,6 +442,8 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.tab) { famTab = t.dataset.tab; renderFamily(); window.scrollTo({ top: 0 }); }
   else if (t.hasAttribute('data-cam')) openCamera();
   else if (t.hasAttribute('data-loves')) openLoves();
+  else if (t.dataset.mem) openMemory(t.dataset.mem);
+  else if (t.dataset.album) openAlbum(+t.dataset.album);
   else if (t.dataset.react) openReaction(t.dataset.react);
   else if (t.dataset.share) { const url = t.dataset.share; try { if (navigator.share) await navigator.share({ title: 'Join our family on Cognii', text: `Join us on Cognii to share moments with ${F.parent.callName}.`, url }); else { await navigator.clipboard.writeText(url); toast('Invite link copied'); } } catch {} }
   else if (t.hasAttribute('data-pause')) { await postJSON(`/api/families/${ME.code}/paused`, { paused: !F.paused }); toast(!F.paused ? 'Recording paused. They still see what you send.' : 'Recording resumed'); }
@@ -456,6 +477,38 @@ function openLoves() {
       catch (err) { toast(err.message, 'eye'); }
     }
   });
+}
+
+/* one moment, and an album of ${ALBUM} */
+function simpleSheet(html, onClick) {
+  const ret = document.activeElement; const wrap = document.createElement('div'); wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssT"><div class="grab"></div>${html}</div>`;
+  document.body.appendChild(wrap); app.inert = true;
+  const close = () => { wrap.remove(); app.inert = false; ret && ret.focus && ret.focus(); };
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  wrap.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) return close(); onClick && onClick(e, close); });
+  const b = wrap.querySelector('.sheet [aria-label=Close]'); b && b.focus();
+  return close;
+}
+const sheetHead = (title) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><h2 id="ssT" style="font-size:20px;font-weight:700;margin:0">${title}</h2><button class="btn btn-icon" data-close aria-label="Close">${ic('x')}</button></div>`;
+function openMemory(id) {
+  const m = F.memories.find((x) => x.id === id); if (!m) return; const r = reactionsFor(m.id)[0]; const by = memberById(m.from); const cn = F.parent.callName;
+  simpleSheet(`${sheetHead(esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo')))}
+   <div class="mem-big">${m.kind === 'video' ? `<video src="${m.url}" controls playsinline></video>` : `<img src="${m.url}" alt="">`}</div>
+   <div class="meta"><span>From <b>${by.id === ME.memberId ? 'you' : esc(by.name)}</b></span><span><b>${dayLabel(m.sentAt)}</b>, ${fmtT(m.sentAt)}</span></div>
+   <div style="margin:10px 0 14px">${pill(m.status)}</div>
+   ${r ? `<button class="btn btn-primary chunky btn-block" data-watch="${r.id}">${ic('play')}Watch ${esc(cn)}’s reaction · ${len(r.len)}</button>` : ''}
+   <button class="btn btn-secondary btn-block" data-close style="margin-top:10px">Done</button>`,
+  (e, close) => { const w = e.target.closest('[data-watch]'); if (w) { close(); openReaction(w.dataset.watch); } });
+}
+function openAlbum(k) {
+  const set = albumSet(F, k); if (set.length < ALBUM) return; const cn = F.parent.callName; const n = set.filter((m) => reactionsFor(m.id)[0]).length;
+  simpleSheet(`${sheetHead(`Album ${k}`)}
+   <p class="tl-m" style="margin:0 0 12px">${ALBUM} moments · ${shortDate(set[0].sentAt)} – ${shortDate(set[ALBUM - 1].sentAt)} · ${n} ${n === 1 ? 'reaction' : 'reactions'} from ${esc(cn)}</p>
+   <div class="alb-grid">${set.map((m) => { const r = reactionsFor(m.id)[0]; return `<button class="alb-tile" data-open="${m.id}"><span class="alb-pic">${mediaTag(m)}${r ? `<span class="alb-heart" aria-label="${esc(cn)} reacted">${ic('heart')}</span>` : ''}</span>
+     <b>${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</b><span class="s">${shortDate(m.sentAt)} · ${fmtT(m.sentAt)}</span></button>`; }).join('')}</div>
+   <button class="btn btn-secondary btn-block" data-close style="margin-top:14px">Done</button>`,
+  (e, close) => { const t = e.target.closest('[data-open]'); if (t) { close(); openMemory(t.dataset.open); } });
 }
 
 /* reaction sheet */
@@ -562,7 +615,7 @@ function sendMemory() {
   if (!cam || !cam.blob || cam.sending) return; cam.sending = true;
   const el = cam.el; const btn = el.querySelector('[data-c=send]'); btn.disabled = true; btn.lastChild.textContent = 'Sending…';
   const bar = el.querySelector('.upl'); bar.hidden = false;
-  const cap = el.querySelector('#cap').value; const before = F.streak.days; const firstToday = !F.streak.sharedToday;
+  const cap = el.querySelector('#cap').value; const before = F.streak.days; const count0 = F.memories.length; const firstToday = !F.streak.sharedToday;
   const blob = cam.blob, type = blob.type || (cam.kind === 'video' ? 'video/mp4' : 'image/jpeg');
   const fail = (msg) => { if (!cam) return; cam.sending = false; btn.disabled = false; btn.lastChild.textContent = 'Try again'; bar.hidden = true; toast(msg || 'Couldn’t send. Check the connection and try again.', 'eye'); haptic([30, 30, 30]); };
   // Network drops and server hiccups retry by themselves (3 tries); other errors stop and say why.
@@ -579,7 +632,10 @@ function sendMemory() {
     const burst = document.createElement('div'); burst.className = 'sent-burst';
     const streakNow = firstToday ? before + 1 : before;
     burst.innerHTML = `<div>${firstToday && streakNow > 1 ? `<span class="streak" style="height:56px;font-size:24px;padding:0 18px">${ic('flame')}${streakNow}</span><span>${streakNow}-day streak!</span>` : `${ic('check')}<span>Sent to ${esc(F.parent.callName)}</span>`}</div>`;
-    document.body.appendChild(burst); if (firstToday) confetti(60); setTimeout(() => burst.remove(), 1600);
+    const albumNo = (count0 + 1) % ALBUM === 0 ? (count0 + 1) / ALBUM : 0;
+    if (albumNo) burst.innerHTML = `<div>${ic('image')}<span>Album ${albumNo} unlocked!</span></div>`;
+    document.body.appendChild(burst); if (firstToday || albumNo) confetti(albumNo ? 120 : 60); setTimeout(() => burst.remove(), albumNo ? 2200 : 1600);
+    if (albumNo) setTimeout(() => toast(`Album ${albumNo} is ready: your last ${ALBUM} moments`, 'image', { label: 'Open', fn: () => openAlbum(albumNo) }), 2300);
   };
   xhr.onerror = () => { if (!retry()) fail(); };
   xhr.send(blob);
@@ -649,7 +705,7 @@ function renderParent(arrive) {
   const m = nextNew(); const fav = favourite(); const by = m && memberById(m.from);
   const still = !m && homePhoto(); const fresh = still && still.id !== PS.stillId; PS.stillId = still ? still.id : null;
   app.innerHTML = `<div class="sn">${dayLine()}<div class="sn-mid">
-    ${still ? `<div class="sn-still ${fresh ? 'fade-in' : ''}"><img src="${still.url}" alt=""></div>` : `<div class="orb ${m ? 'new' : ''} ${arrive ? 'arrive' : ''}"><div class="core">${m ? (by.avatar ? `<img src="${by.avatar}" alt="">` : `<span class="ini" aria-hidden="true">${esc(by.name[0])}</span>`) : ic('heart')}</div></div>`}
+    ${still ? `<div class="sn-still ${fresh ? 'fade-in' : ''}"><img src="${still.url}" alt=""></div>` : !m ? `<div class="sn-friend">${kin('happy', 'kin-xl')}</div>` : `<div class="orb ${m ? 'new' : ''} ${arrive ? 'arrive' : ''}"><div class="core">${m ? (by.avatar ? `<img src="${by.avatar}" alt="">` : `<span class="ini" aria-hidden="true">${esc(by.name[0])}</span>`) : ic('heart')}</div></div>`}
     <p class="sn-say">${m ? esc(sentence(m)) : `Good ${partOfDay()}, ${esc(F.parent.name)}`}</p>
    </div>
    ${m || fav ? `<div>${keyBtn(m ? 'Tap to see' : 'Tap for a memory', `data-p="${m ? m.id : fav.id}"`)}${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;

@@ -58,7 +58,7 @@ Rules: no light blues, no pastels, no blue-versus-green meaning, no tints or fil
 ### The key (buttons)
 - Parent: the app icon made big enough to press. Rounded square, 25% corners, `min(200px, 52vw, 26dvh)`, centred in the lower third, ivory ii glyph, the word underneath, always with "Tap" ("Tap to see", "Tap for a memory", "Tap to start"), plus a soft tap sound. A solid brick base 7% of its height; pressed, the face sinks onto it. Still: no pulsing.
 - Button states: ready, pressed, capturing (the chip "Camera and sound on") and shared (the key with an ivory tick and the sender's first name, e.g. "Maya").
-- Kin, the family-side mascot: a flat sand (`--sand`) orb with a 4px charcoal outline, charcoal eyes and faint brick cheeks. No gradient, no blue. Never on the parent's screen.
+- Kin, the avatar (board: Avatar v3): one figure from the ii logo in brick, ivory eyes, charcoal pupils. Flat, no gradient. Breathes slowly; a tap makes it wriggle and laugh once. On the parent's screen only on the quiet home, never over a photo.
 - Family: the same key as the one main action per screen (56px chunky buttons with a 4px brick base), and the camera button in the tab bar as a brick rounded square. Secondary buttons: white with a sand border and sand base.
 
 ### Status mapping (five locked colours)

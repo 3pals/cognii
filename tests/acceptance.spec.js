@@ -195,7 +195,31 @@ test('11. a photo from the phone’s own camera app (or the library) is sent lik
   await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a photo', { timeout: 3000 });
 });
 
-test('12. no console errors and no horizontal scroll at 390px', async () => {
+test('12. the storyline is a path, and every 10 moments unlock an album', async () => {
+  await expect(fam.locator('.path .node')).toHaveCount(4);
+  await expect(fam.locator('.alb-row.locked')).toContainText('4 of 10 moments');
+  for (let i = 5; i <= 10; i++) {
+    await fam.locator('.cam-tab').click();
+    await fam.locator('#nat').setInputFiles(path.join(__dirname, '..', 'public', 'icon-512.png'));
+    await fam.locator('#cap').fill('Moment ' + i);
+    await fam.locator('[data-c=send]').click();
+    if (i === 10) await expect(fam.locator('.sent-burst', { hasText: 'Album 1 unlocked' })).toBeVisible();
+    await expect(memRow(fam, 'Moment ' + i)).toBeVisible({ timeout: 5000 });
+  }
+  await expect(fam.locator('.alb-row.locked')).toContainText('Album 2');
+  await fam.locator('[data-album="1"]').click();
+  await expect(fam.locator('.sheet .alb-tile')).toHaveCount(10);
+  await fam.locator('.sheet .alb-tile').first().click();      // a moment opens from the album
+  await expect(fam.locator('.sheet .mem-big')).toBeVisible();
+  await fam.keyboard.press('Escape');
+  await expect(fam.locator('.sheet')).toHaveCount(0);
+  await fam.locator('.path .node').first().click();           // and from its node on the path
+  await expect(fam.locator('.sheet .mem-big')).toBeVisible();
+  await fam.keyboard.press('Escape');
+  await fam.locator('.kin').first().click().catch(() => {});
+});
+
+test('13. no console errors and no horizontal scroll at 390px', async () => {
   for (const p of [fam, par, sib]) {
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over).toBeLessThanOrEqual(0);
