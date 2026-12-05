@@ -10,11 +10,15 @@ const P = {
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
   left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   flip:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/>', heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-  story:'<path d="M12 3v6"/><circle cx="12" cy="12" r="3"/><path d="M12 15v6"/>', square:'<rect x="5" y="5" width="14" height="14" rx="2"/>', pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
+  story:'<path d="M12 3v6"/><circle cx="12" cy="12" r="3"/><path d="M12 15v6"/>', camOff:'<path d="m2 2 20 20"/><path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"/><path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"/><path d="M14.12 15.12A3 3 0 1 1 9.88 10.88"/>', square:'<rect x="5" y="5" width="14" height="14" rx="2"/>', pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
   lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
   tablet:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/>', spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>', send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'
 };
+// Logo (identity v0.2): two i's, two people, two keys. SVG fills take hex, so brand colours are repeated here.
+const BRAND = { ivory: '#FBF6EE', charcoal: '#2A2630', brick: '#9E3524' };
+const mark = (ink = BRAND.charcoal, dot = BRAND.brick, label = '') => `<svg class="mark" viewBox="0 0 62 92" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><circle cx="12" cy="12" r="12" fill="${ink}"/><rect y="32" width="24" height="60" rx="12" fill="${ink}"/><circle cx="50" cy="12" r="12" fill="${dot}"/><rect x="38" y="32" width="24" height="60" rx="12" fill="${ink}"/></svg>`;
+const wordmark = () => `<span class="wordmark" role="img" aria-label="Cognii"><span aria-hidden="true">cogn</span>${mark()}</span>`;
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const store = { get() { try { return JSON.parse(localStorage.getItem('cognii') || '{}'); } catch { return {}; } }, set(o) { try { localStorage.setItem('cognii', JSON.stringify(o)); } catch {} } };
@@ -25,8 +29,27 @@ const say = (m) => { live.textContent = ''; setTimeout(() => (live.textContent =
 const api = async (url, opts = {}) => {
   const r = await fetch(url, opts); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Something went wrong. Check the connection and try again.');
+  if (opts.method && opts.method !== 'GET') kick();
   return j;
 };
+// Cloud (Vercel) has no sockets or disk: the Socket.IO script is an empty stub there, so `io` is missing.
+// The app then polls once a second, and files go straight to storage (see mediaBody).
+const CLOUDMODE = typeof io === 'undefined';
+let kick = () => {};
+// What to send as a request body for a photo, video or clip. Local: the file itself.
+// Cloud: upload the file to storage with a one-time link, then send its name as JSON.
+async function mediaBody(blob, type, onProgress) {
+  type = type || blob.type || 'application/octet-stream';
+  if (!CLOUDMODE) return { body: blob, type };
+  const up = await api('/api/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mime: type }) });
+  await new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('PUT', up.url); x.setRequestHeader('Content-Type', type.split(';')[0]);
+    if (onProgress) x.upload.onprogress = onProgress;
+    x.onload = () => (x.status < 300 ? res() : rej(new Error('upload ' + x.status))); x.onerror = () => rej(new Error('network'));
+    x.send(blob);
+  });
+  return { body: JSON.stringify({ file: up.file, mime: type }), type: 'application/json' };
+}
 const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const fmtT = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const dayLabel = (t) => { const d = new Date(t), n = new Date(); const y = new Date(); y.setDate(n.getDate() - 1);
@@ -39,19 +62,29 @@ const pickMime = (video = true) => { const c = video ? ['video/mp4;codecs=avc1,m
 
 /* ---------- Kin, the mascot (original character: a little orb with a face) ---------- */
 let kinN = 0;
+// Kin (team board "Avatar v3"): one figure from the ii logo in brick, ivory eyes, charcoal pupils. Flat, no gradient.
+// It breathes slowly; tap it and it wriggles, laughs and buzzes once (see the .kin click handler below).
 function kin(mood = 'happy', cls = '') {
-  const id = 'kg' + (kinN++);
-  const mouth = mood === 'cheer' ? '<path d="M44 70 Q60 92 76 70 Z" fill="#1C2024"/><path d="M52 80 Q60 86 68 80" fill="#F07A8C"/>'
-    : mood === 'wow' ? '<ellipse cx="60" cy="76" rx="7" ry="8" fill="#1C2024"/>' : '<path d="M46 72 Q60 84 74 72" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>';
-  const eyes = mood === 'cheer' ? '<path d="M38 54 Q45 46 52 54M68 54 Q75 46 82 54" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>'
-    : '<g class="eye"><ellipse cx="45" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="46" cy="56" r="5" fill="#1C2024"/></g><g class="eye"><ellipse cx="75" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="76" cy="56" r="5" fill="#1C2024"/></g>';
-  return `<svg class="kin ${cls}" viewBox="0 0 120 124" aria-hidden="true"><defs><radialGradient id="${id}" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#8FBCF6"/><stop offset="1" stop-color="#0A63D6"/></radialGradient></defs>
-  <ellipse cx="60" cy="116" rx="30" ry="5" fill="rgba(0,0,0,.12)"/><circle cx="60" cy="62" r="48" fill="url(#${id})"/><ellipse cx="42" cy="34" rx="12" ry="7" fill="rgba(255,255,255,.4)" transform="rotate(-25 42 34)"/>
-  <circle cx="34" cy="72" r="6" fill="#F7A1B5" opacity=".7"/><circle cx="86" cy="72" r="6" fill="#F7A1B5" opacity=".7"/>${eyes}${mouth}</svg>`;
+  kinN++;
+  const iv = '#FBF6EE', ink = '#2A2630', br = '#9E3524';
+  const smileEyes = `<path d="M43 33 Q50 24 57 33M63 33 Q70 24 77 33" stroke="${iv}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  const openMouth = `<path d="M49 42h22c0 9-5 13-11 13s-11-4-11-13z" fill="${iv}"/>`;
+  const eyes = `<g class="eye"><ellipse cx="50" cy="30" rx="6.5" ry="8.5" fill="${iv}"/><ellipse cx="51" cy="32" rx="3.2" ry="4.2" fill="${ink}"/></g><g class="eye"><ellipse cx="70" cy="30" rx="6.5" ry="8.5" fill="${iv}"/><ellipse cx="71" cy="32" rx="3.2" ry="4.2" fill="${ink}"/></g>`;
+  const mouth = mood === 'wow' ? `<ellipse cx="60" cy="48" rx="5" ry="6" fill="${iv}"/>` : `<path d="M51 45 Q60 53 69 45" stroke="${iv}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  return `<svg class="kin ${cls}" viewBox="0 0 120 124" role="img" aria-label="Kin"><ellipse cx="60" cy="119" rx="26" ry="4" fill="rgba(42,38,48,.14)"/>
+  <g class="kin-fig"><rect x="38" y="68" width="44" height="50" rx="22" fill="${br}"/><circle cx="60" cy="34" r="30" fill="${br}"/>
+  <g class="f-rest">${mood === 'cheer' ? smileEyes + openMouth : eyes + mouth}</g><g class="f-laugh">${smileEyes}${openMouth}</g></g></svg>`;
 }
+function laughSound() { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = actx || new AC(); actx.resume(); const now = actx.currentTime;
+  [620, 560, 520, 470].forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; const t = now + i * .16;
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .82, t + .12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.08, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .13);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + .15); }); } catch {} }
+document.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('.kin'); if (!k || k.classList.contains('tickle')) return;
+  k.classList.add('tickle'); laughSound(); haptic([30, 50, 30]); setTimeout(() => k.classList.remove('tickle'), 1600); });
 function confetti(n = 80) {
   const c = document.createElement('div'); c.className = 'confetti';
-  const cols = ['#0A63D6', '#F5B70A', '#1E9A9A', '#8A5CD6', '#E07B24', '#2DB55D'];
+  const cols = [BRAND.brick, BRAND.charcoal, '#6B6258', '#D9CAB3', '#EADFCF'];
   c.innerHTML = Array.from({ length: n }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.random() * cols.length | 0]};--dx:${(Math.random() - .5) * 200}px;--r:${Math.random() * 720}deg;animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * .4}s"></i>`).join('');
   document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
 }
@@ -84,12 +117,13 @@ function route() {
   if (ME.role === 'parent' && ME.code) { location.replace('#parent'); return parentApp(); }
   welcome();
 }
-window.addEventListener('hashchange', route);
+// While a memory is playing the camera may be on: a back gesture must not swap the screen out from under the recording.
+window.addEventListener('hashchange', () => { if (['starting', 'playing', 'ending'].includes(PS.state)) { history.replaceState(null, '', '#parent'); return; } route(); });
 
 function welcome() {
   stopAll();
   app.innerHTML = `<div class="screen fade"><div class="welcome">${kin('happy', 'kin-lg')}
-   <h1>Cognii</h1><p>Share a moment with someone you love. See how it made them feel.</p></div>
+   <h1>${wordmark()}</h1><p>Share a moment with someone you love. See how it made them feel.</p></div>
    <div class="ob-foot">
     <a class="btn btn-primary chunky btn-block" href="#start">Get started</a>
     <a class="btn btn-secondary chunky btn-block" href="#join">I have a family code</a>
@@ -99,19 +133,14 @@ function welcome() {
 
 /* ---------- onboarding engine ---------- */
 const OB = { flow: '', i: 0, d: {}, steps: [], dir: 1 };
-const callName = () => OB.d.callName || 'them';
+const callName = () => (OB.d.callName === 'Someone else' ? OB.d.otherName : OB.d.callName) || 'them';
 const FLOWS = {
   family: () => [
-    { say: 'Hi, I’m Kin! I help families share everyday moments with someone they love, and see how it made them feel.', hero: true, cta: 'Let’s go' },
-    { say: 'First things first.', q: 'What’s your first name?', input: 'name', ph: 'e.g. Maya' },
+    { say: 'Hi, I’m Kin! Let’s get you sharing with someone you love. It takes a minute.', q: 'What’s your first name?', input: 'name', ph: 'e.g. Maya' },
     { say: () => `Nice to meet you, ${OB.d.name}!`, q: 'Who is this for?', tiles: 'callName', opts: [['Mom', 'heart'], ['Dad', 'heart'], ['Grandma', 'heart'], ['Grandpa', 'heart'], ['Someone else', 'users']], other: 'What do you call them?' },
     { say: () => `${callName()} is lucky to have you.`, q: () => `And you are ${callName()}’s…`, tiles: 'relation', opts: [['Daughter'], ['Son'], ['Grandchild'], ['Partner'], ['Other family']], two: true },
-    { q: () => `What’s ${callName()}’s first name?`, hint: 'So their screen can greet them by name.', input: 'parentName', ph: 'e.g. Roberto' },
-    { q: () => `How is ${callName()}’s memory these days?`, tiles: 'memory', opts: [['Sharp, just far away', 'heart', 'Lives far from family'], ['Forgets some things', 'clock', 'Names and dates slip sometimes'], ['Living with dementia', 'spark', 'Needs things simple']],
-      reply: (v) => v === 'Living with dementia' ? 'Thank you for telling me. Their screen will be very simple: one big button, nothing to read.' : v === 'Forgets some things' ? 'Got it. Big text, one button, and your face on every memory.' : 'Lovely. They’ll see who sent it and can watch again anytime.' },
-    { q: () => `What does ${callName()} love?`, hint: 'Pick a few. I’ll suggest small moments to share.', chips: 'loves', opts: ['Music', 'Grandkids', 'Old photos', 'Cooking', 'Faith', 'Garden', 'Sports', 'Pets', 'Travel', 'Dancing'] },
-    { say: () => `${callName()} will see your face whenever you send something. Faces are easier to recognise than names.`, q: 'Take a selfie', selfie: true },
-    { say: 'Small moments count. A photo of your lunch can make their day.', q: 'How often can you share?', tiles: 'goal', opts: [['Every day', 'flame', 'Build a daily streak'], ['A few times a week', 'heart', 'Steady and easy'], ['Once a week', 'clock', 'A weekly hello']] },
+    { say: () => `Thanks! Now a little about ${callName()}.`, q: () => `What is ${callName()}’s first name?`, hint: () => `${callName()}’s name, not yours. Their screen greets them with it.`, input: 'parentName', ph: () => `${callName()}’s first name, e.g. Roberto`, greet: true },
+    { say: () => `${callName()} will see your face whenever you send something. Faces are easier to recognise than names.`, q: 'Take a selfie', hint: 'Optional. You can add it later.', selfie: true },
     { q: () => `Before ${callName()}’s camera turns on`, consent: true, cta: 'I agree', submit: createFamily },
   ],
   join: (code) => [
@@ -151,7 +180,7 @@ function renderStep() {
   const pct = Math.round(((OB.i + (s.hero ? 0.3 : 1)) / (total + 1)) * 100);
   let body = '';
   if (s.hero) body = `<div class="celebrate" style="flex:0;padding:12px 0">${kin('happy', 'kin-lg')}</div>`;
-  if (s.input) body = `<input class="field-big" id="obIn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(s.ph || '')}" value="${esc(d[s.input] || '')}" maxlength="40">`;
+  if (s.input) body = `<input class="field-big" id="obIn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(val(s.ph) || '')}" value="${esc(d[s.input] || '')}" maxlength="40">${s.greet ? `<div class="greet-preview"><span>On ${esc(callName())}’s screen</span><b>Good ${partOfDay()}, <span id="obGreet">${esc((d[s.input] || '').trim() || '…')}</span></b></div>` : ''}`;
   if (s.tiles) body = `<div class="tiles ${s.two ? 'two' : ''}" role="radiogroup">${s.opts.map(([l, i, sub]) => `<button class="tile" role="radio" data-tile="${esc(l)}" aria-checked="${d[s.tiles] === l}">${i ? `<span class="em">${ic(i)}</span>` : ''}<span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>
     ${s.other && d[s.tiles] === 'Someone else' ? `<input class="field-big" id="obOther" placeholder="${esc(s.other)}" value="${esc(d.otherName || '')}" maxlength="30">` : ''}`;
   if (s.chips) body = `<div class="chips">${s.opts.map((o) => `<button class="chip" data-chip="${esc(o)}" aria-pressed="${(d[s.chips] || []).includes(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -159,7 +188,7 @@ function renderStep() {
     <div style="display:flex;justify-content:center">${d.selfieUrl ? `<button class="btn btn-link" data-act="retake">${ic('flip')}Retake</button>` : `<button class="btn btn-secondary chunky" data-act="snap" style="min-width:200px">${ic('camera')}Take photo</button>`}</div><p class="err" id="obErr" hidden></p>`;
   if (s.consent) body = `<ul class="consent-list">
     <li>${ic('camera')}<span>Records only while ${esc(callName())} watches something you sent</span></li>
-    <li>${ic('eye')}<span>A red “Recording” label is always on their screen</span></li>
+    <li>${ic('eye')}<span>“Camera and sound on” shows on their screen the whole time</span></li>
     <li>${ic('lock')}<span>Clips go only to your family. Never public.</span></li>
     <li>${ic('pause')}<span>You can pause recording or delete any clip</span></li></ul>
     <label class="check-row"><input type="checkbox" id="obConsent" ${d.consent ? 'checked' : ''}><span>${esc(d.parentName || callName())} agreed, or I make decisions on their behalf</span></label>`;
@@ -174,12 +203,12 @@ function renderStep() {
   // Same step redrawn (selfie taken, retake): no slide-in. New step: slide, and the bar springs from where it was.
   const same = OB.last === OB.flow + OB.i; OB.last = OB.flow + OB.i;
   const from = OB.pct == null ? pct : OB.pct; OB.pct = pct;
-  app.innerHTML = `<div class="screen ${same ? 'still' : OB.dir < 0 ? 'back' : ''}">
+  app.innerHTML = `<div class="screen ${same ? 'still' : OB.dir < 0 ? 'back' : ''} ${OB.flow === 'parent' ? 'senior' : ''}">
    <div class="ob-top"><button class="btn-icon btn" data-act="back" aria-label="${OB.i ? 'Back' : 'Close'}">${ic(OB.i ? 'left' : 'x')}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress"><i style="width:${from}%"></i></div></div>
    <div class="ob-body">
     ${sayText && !s.hero ? `<div class="kin-row">${kin(s.replyText ? 'wow' : 'happy', s.replyText ? 'hop' : '')}<div class="bubble">${esc(sayText)}</div></div>` : ''}
     ${s.hero ? `<div class="bubble" style="align-self:stretch">${esc(sayText)}</div>` : ''}
-    ${val(s.q) ? `<h1 class="q">${esc(val(s.q))}</h1>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}
+    ${val(s.q) ? `<h1 class="q">${esc(val(s.q))}</h1>` : ''}${s.hint ? `<p class="hint">${esc(val(s.hint))}</p>` : ''}
     ${body}
    </div>
    <div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-act="next" ${stepValid(s) ? '' : 'disabled'}>${esc(s.cta || 'Continue')}</button>
@@ -250,7 +279,7 @@ app.addEventListener('click', async (e) => {
 app.addEventListener('input', (e) => {
   if (!app.querySelector('.ob-top')) return;
   const s = OB.steps[OB.i], d = OB.d, t = e.target;
-  if (t.id === 'obIn') d[s.input] = t.value;
+  if (t.id === 'obIn') { d[s.input] = t.value; const g = $('#obGreet'); if (g) g.textContent = t.value.trim() || '…'; }
   if (t.id === 'obOther') d.otherName = t.value;
   if (t.id === 'obConsent') d.consent = t.checked;
   if (t.dataset.ci != null) {
@@ -274,14 +303,14 @@ async function findFamily() {
 }
 async function uploadAvatar(code, memberId) {
   if (!OB.d.selfie) return;
-  try { await fetch(`/api/families/${code}/members/${memberId}/avatar`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: OB.d.selfie }); } catch {}
+  try { const p = await mediaBody(OB.d.selfie, 'image/jpeg'); await fetch(`/api/families/${code}/members/${memberId}/avatar`, { method: 'POST', headers: { 'Content-Type': p.type }, body: p.body }); } catch {}
 }
 async function createFamily() {
   const d = OB.d; const cn = d.callName === 'Someone else' ? (d.otherName || 'them') : d.callName;
   const r = await postJSON('/api/families', { memberName: d.name, relation: d.relation, parentName: d.parentName, callName: cn, memory: d.memory, loves: d.loves, goal: d.goal, consent: d.consent, onBehalf: true });
   await uploadAvatar(r.code, r.memberId);
   ME = { code: r.code, memberId: r.memberId, role: 'family' }; store.set(ME);
-  celebrate({ title: 'Your family is ready!', sub: `Next, set up ${cn}’s phone or tablet with this code.`, code: r.code, setup: true });
+  celebrate({ code: r.code, setup: true, cn });
 }
 async function joinFamily() {
   const r = await postJSON(`/api/families/${OB.d.code}/members`, { name: OB.d.name, relation: OB.d.relation });
@@ -292,28 +321,44 @@ async function joinFamily() {
 async function finishParent() {
   ME = { code: OB.d.code, role: 'parent' }; store.set(ME);
   stopPreview(); OB.flow = '';
-  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(OB.d.family.parent.callName)}’s screen is ready</h1>
+  app.innerHTML = `<div class="screen fade senior"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(OB.d.family.parent.callName)}’s screen is ready</h1>
    <p class="hint" style="margin:0">When family sends something, it lights up here.</p></div>
    <div class="ob-foot"><button class="btn btn-primary chunky btn-block" id="go">Start</button></div></div>`;
   haptic([10, 60, 10, 60, 20]);
   // This one tap unlocks sound and the wake lock, then goes straight to the parent's home.
   $('#go').addEventListener('click', () => { startParent(); location.hash = '#parent'; }, { once: true });
 }
-function celebrate({ title, sub, code, setup }) {
+function celebrate({ title, sub, code, setup, cn }) {
   stopPreview(); OB.flow = '';
   const link = `${location.origin}/#setup/${code}`;
-  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(title)}</h1><p class="hint" style="margin:0">${esc(sub)}</p>
-   ${setup ? `<div class="big-code" aria-label="Family code ${code.split('').join(' ')}">${code}</div><div class="qr"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(link)}"></div><p class="hint" style="margin:0">On their phone, scan this or open Cognii and tap “Set up Mom or Dad’s screen”.</p>` : ''}
-   </div><div class="ob-foot"><a class="btn btn-primary chunky btn-block" href="#family" data-open-cam="1">${ic('camera')}Send your first memory</a>
-   ${setup ? `<a class="btn btn-link" href="#family">I’ll do this later</a>` : ''}</div></div>`;
-  confetti(); haptic([10, 60, 10, 60, 20]);
+  // A new family's parent screen is never set up yet, so that step leads and sending a memory waits as a quiet link.
+  app.innerHTML = setup ? `<div class="screen fade"><div class="celebrate">${kin('happy')}<h1>Almost there!</h1>
+   <div class="setup-card"><span class="pill p-warning">${ic('clock')}${esc(cn)}’s screen is not set up yet</span>
+    <h2>One more step: set up ${esc(cn)}’s screen</h2>
+    <ol><li>Open Cognii on ${esc(cn)}’s phone or tablet</li><li>Tap “Set up Mom or Dad’s screen”, then scan this or type the code</li></ol>
+    <div class="qr"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(link)}"></div>
+    <div class="big-code" aria-label="Family code ${code.split('').join(' ')}">${code}</div></div>
+   </div><div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-setup-link>${ic('share')}Send the setup link</button>
+   <a class="btn btn-link" href="#family">I’ll do this later</a></div></div>`
+  : `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(title)}</h1><p class="hint" style="margin:0">${esc(sub)}</p>
+   </div><div class="ob-foot"><a class="btn btn-primary chunky btn-block" href="#family" data-open-cam="1">${ic('camera')}Send your first memory</a></div></div>`;
+  if (!setup) confetti();
+  haptic([10, 60, 10, 60, 20]);
   const c = app.querySelector('[data-open-cam]'); if (c) c.addEventListener('click', () => { pendingCam = true; });
+  const sl = app.querySelector('[data-setup-link]');
+  if (sl) sl.addEventListener('click', async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: 'Set up Cognii', text: `Open this on ${cn}’s phone or tablet to set up their Cognii screen.`, url: link });
+      else { await navigator.clipboard.writeText(link); toast('Setup link copied'); }
+    } catch {}
+  });
 }
 let pendingCam = false;
 
 /* ---------- realtime ---------- */
 function connect(role) {
   if (socket) return;
+  if (CLOUDMODE) return pollFamily(role);
   socket = io({ transports: ['websocket', 'polling'] });
   socket.on('connect', () => { socket.emit('join', { code: ME.code, role }); offline(false); });
   // Family phones get a quiet banner; the parent's screen never shows connection problems, it just reconnects.
@@ -321,6 +366,28 @@ function connect(role) {
   socket.on('family', (f) => { F = f; onFamily(); });
   socket.on('event', (e) => onEvent(e));
   socket.on('gone', () => { toast('This family no longer exists on this server.', 'eye'); });
+}
+// Cloud live updates: ask the server once a second, and at once after every change. After 10 quiet minutes it
+// slows to every 5 s, and a hidden tab does not ask at all, so an idle screen stays inside the free hosting limits.
+function pollFamily(role) {
+  socket = { connected: false }; let seq = -1, rev = -1, on = null, fails = 0, busy = false, again = false, dead = false, t = 0, hot = Date.now();
+  const tick = async () => {
+    clearTimeout(t); if (dead) return; if (busy) { again = true; return; } busy = true;
+    try {
+      const ac = new AbortController(); const stop = setTimeout(() => ac.abort(), 8000); // a request that hangs must not freeze live updates
+      const r = await fetch(`/api/families/${ME.code}/poll?role=${role}&seq=${seq}`, { cache: 'no-store', signal: ac.signal }).finally(() => clearTimeout(stop));
+      if (r.status === 404) { dead = true; toast('This family no longer exists on this server.', 'eye'); return; }
+      if (!r.ok) throw new Error('poll');
+      const j = await r.json(); fails = 0; socket.connected = true; offline(false);
+      const first = seq < 0; seq = j.seq;
+      if (j.rev !== rev || j.family.parentOnline !== on) { rev = j.rev; on = j.family.parentOnline; F = j.family; onFamily(); hot = Date.now(); }
+      if (!first) j.events.forEach((e) => onEvent(e));
+    } catch { if (++fails > 2) { socket.connected = false; if (role === 'family') offline(true); } }
+    finally { busy = false; if (!dead && (again || !document.hidden)) t = setTimeout(tick, again ? 0 : Date.now() - hot < 600000 ? 1000 : 5000); again = false; }
+  };
+  kick = () => { hot = Date.now(); if (busy) again = true; else { clearTimeout(t); t = setTimeout(tick, 0); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  tick();
 }
 let offT = 0;
 function offline(on) {
@@ -364,35 +431,47 @@ function renderFamily() {
   const f = F, cn = f.parent.callName;
   const nav = `<nav class="tabs" aria-label="Cognii"><div>
     <button data-tab="story" ${famTab === 'story' ? 'aria-current="page"' : ''}>${ic('story')}Storyline</button>
-    <button class="cam-tab" data-cam aria-label="Take a photo or video for ${esc(cn)}">${ic('camera')}</button>
+    <button class="cam-tab" data-cam aria-label="Send ${esc(cn)} a photo or video">${ic('camera')}</button>
     <button data-tab="people" ${famTab === 'people' ? 'aria-current="page"' : ''}>${ic('users')}Family</button></div></nav>`;
   app.innerHTML = `<div class="fam">${famTab === 'story' ? storyline(f) : people(f)}</div>${nav}`;
   app.querySelectorAll('.tl-item[data-id]').forEach((el) => seenRows.add(el.dataset.id));
 }
+const ALBUM = 10;   // moments per album
+const shortDate = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const albumSet = (f, k) => f.memories.slice().sort((a, b) => a.sentAt - b.sentAt).slice((k - 1) * ALBUM, k * ALBUM);
 function storyline(f) {
   const cn = f.parent.callName; const st = f.streak;
   const last = f.reactions.slice().sort((a, b) => b.at - a.at)[0]; const lm = last && f.memories.find((m) => m.id === last.memoryId);
   const mine = (f.members.find((m) => m.id === ME.memberId) || {});
   const loves = f.parent.loves || []; const idea = PROMPTS[loves[(new Date().getDate()) % (loves.length || 1)]] || 'Your view right now';
   const mems = f.memories.slice().sort((a, b) => b.sentAt - a.sentAt);
-  let rows = '', lastLbl = '';
-  for (const m of mems) {
+  // The storyline is a winding path, newest at the top. Every ${ALBUM} moments close an album; the next one waits, locked, above.
+  const total = mems.length; const zig = [0, 26, 44, 26]; let rows = '', lastLbl = '';
+  if (total) { const have = total % ALBUM, k = Math.floor(total / ALBUM) + 1;
+    rows += `<div class="alb-row locked" style="--o:${zig[3]}px"><span class="alb-node">${ic('lock')}</span><div class="tl-body"><div class="tl-t">Album ${k}</div>
+      <div class="tl-m">${have} of ${ALBUM} moments · ${ALBUM - have} more to open it</div><div class="prog alb-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${ALBUM}" aria-valuenow="${have}" aria-label="Album ${k} progress"><i style="width:${have / ALBUM * 100}%"></i></div></div></div>`; }
+  mems.forEach((m, i) => {
+    const ci = total - 1 - i;
+    if ((ci + 1) % ALBUM === 0) { const k = (ci + 1) / ALBUM, set = albumSet(f, k);
+      rows += `<button class="alb-row" data-album="${k}" style="--o:${zig[(i + 3) % 4]}px"><span class="alb-node">${mediaTag(set[0])}<span class="alb-ico">${ic('image')}</span></span><span class="tl-body"><span class="tl-t">Album ${k}</span>
+        <span class="tl-m">${ALBUM} moments · ${shortDate(set[0].sentAt)} – ${shortDate(set[ALBUM - 1].sentAt)}</span><span class="alb-open">Open album</span></span></button>`; }
     const l = dayLabel(m.sentAt); if (l !== lastLbl) { rows += `<div class="tl-day">${l}</div>`; lastLbl = l; }
-    const r = reactionsFor(m.id)[0]; const by = memberById(m.from);
-    rows += `<div class="tl-item" data-id="${m.id}" style="${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><div class="thumb">${mediaTag(m)}</div><div style="flex:1">
-      <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}</div></div>
-      ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div>`;
-  }
-  return `<div class="fam-head"><div><h1 class="title">Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
+    const r = reactionsFor(m.id)[0]; const by = memberById(m.from); const title = m.caption || (m.kind === 'video' ? 'A video' : 'A photo');
+    rows += `<div class="tl-item" data-id="${m.id}" style="--o:${zig[i % 4]}px;${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><button class="node st-${m.status}" data-mem="${m.id}" aria-label="Open ${esc(title)}">${mediaTag(m)}${m.kind === 'video' ? `<span class="node-pl">${ic('play')}</span>` : ''}</button><div class="tl-body">
+      <div class="tl-t">${esc(title)}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}
+      ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div></div></div>`;
+  });
+  return `<div class="fam-head"><div><h1 class="title">${mark()}Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
    <div class="ctx"><span class="dot ${f.parentOnline ? 'on' : ''}"></span>${esc(cn)}’s screen is ${f.parentOnline ? 'on' : 'off'}${f.paused ? ' · recording paused' : ''}</div>
    ${last ? `<div class="card hero"><div class="lbl">${esc(cn)}’s latest reaction</div><button class="react-row" data-react="${last.id}"><span class="face"><video src="${last.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc((lm && lm.caption) || 'Your memory')}</b><span class="s">${dayLabel(last.at)}, ${fmtT(last.at)} · ${len(last.len)}</span></span></button></div>` : ''}
-   ${!st.sharedToday ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">${st.days ? `Share today to keep your ${st.days}-day streak` : 'Today’s idea'}</div><b>${esc(idea)}</b></div><button class="btn btn-primary" data-cam aria-label="Open camera">${ic('camera')}</button></div>` : ''}
-   ${mems.length ? `<div class="sec-h"><h2>Memories</h2></div><div class="card">${rows}</div>`
+   ${!loves.length && !ME.lovesSkip ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">Ideas for what to send</div><b>What does ${esc(cn)} love?</b></div><button class="btn btn-secondary" data-loves>Pick</button></div>` : ''}
+   ${!st.sharedToday && (loves.length || ME.lovesSkip) ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">${st.days ? `Share today to keep your ${st.days}-day streak` : 'Today’s idea'}</div><b>${esc(idea)}</b></div><button class="btn btn-primary" data-cam aria-label="Open camera">${ic('camera')}</button></div>` : ''}
+   ${mems.length ? `<div class="sec-h"><h2>Memories</h2><span class="tl-m" style="margin:0">${total} ${total === 1 ? 'moment' : 'moments'}</span></div><div class="path">${rows}</div>`
      : `<div class="card empty">${kin('happy')}<p>Send ${esc(cn)} your first photo or video. Their reaction will appear here.</p><button class="btn btn-primary chunky" data-cam>${ic('camera')}Open camera</button></div>`}`;
 }
 function people(f) {
   const cn = f.parent.callName; const link = `${location.origin}/#join/${f.code}`; const setup = `${location.origin}/#setup/${f.code}`;
-  return `<div class="fam-head"><h1 class="title">Family</h1></div><div class="ctx">${esc(f.parent.name)}’s family · code <b style="color:var(--text);letter-spacing:.08em">${f.code}</b></div>
+  return `<div class="fam-head"><h1 class="title">${mark()}Family</h1></div><div class="ctx">${esc(f.parent.name)}’s family · code <b style="color:var(--text);letter-spacing:.08em">${f.code}</b></div>
    <div class="card list">
     <div class="li"><span class="avatar">${ic('tablet')}</span><span class="grow"><b>${esc(cn)} · ${esc(f.parent.name)}</b><span class="s">${f.parentOnline ? 'Screen is on now' : 'Screen is off'}</span></span>${f.paused ? `<span class="pill p-info">${ic('pause')}Paused</span>` : f.parentOnline ? `<span class="pill p-success">${ic('check')}Ready</span>` : `<span class="pill p-warning">${ic('clock')}Offline</span>`}</div>
     ${f.members.map((m) => `<div class="li">${av(m)}<span class="grow"><b>${esc(m.name)}${m.id === ME.memberId ? ' (you)' : ''}</b><span class="s">${esc(m.relation)}</span></span></div>`).join('')}
@@ -403,7 +482,7 @@ function people(f) {
    <div class="card" style="padding:16px;display:flex;gap:16px;align-items:center"><div class="qr" style="width:120px;height:120px"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(setup)}"></div><div style="flex:1"><p style="margin:0 0 4px">Scan this on ${esc(cn)}’s phone or tablet to set it up.</p><p class="tl-m" style="margin:0">Code ${f.code}</p></div></div>
    <div class="sec-h"><h2>Consent and privacy</h2></div>
    <div class="card" style="padding:16px"><p style="margin:0 0 6px">Agreed by ${esc(f.consent.by)} on behalf of ${esc(f.parent.name)} · ${new Date(f.consent.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</p>
-    <p class="tl-m" style="margin:0 0 8px">The camera records only while ${esc(cn)} watches something you sent, and their screen always shows “Recording”. Clips go to this family only.</p>
+    <p class="tl-m" style="margin:0 0 8px">The camera records only while ${esc(cn)} watches something you sent, and their screen shows “Camera and sound on” the whole time. Clips go to this family only.</p>
     <button class="btn btn-secondary" data-pause>${ic('pause')}${f.paused ? 'Resume recording' : 'Pause recording'}</button></div>
    <div class="sec-h"><h2>Demo</h2></div>
    <div class="card" style="padding:16px"><p class="tl-m" style="margin:0 0 8px">Hackathon only. Deletes every memory and clip for this family so the demo starts clean. Members stay.</p>
@@ -412,7 +491,7 @@ function people(f) {
 }
 app.addEventListener('click', async (e) => {
   if (!app.querySelector('.fam')) return;
-  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes]'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes],[data-loves],[data-mem],[data-album]'); if (!t) return;
   haptic(8);
   const box = $('#resetBox');
   if (t.hasAttribute('data-reset')) { box.innerHTML = `<div class="confirm" role="alert"><span>Delete every memory and clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-reset-keep>Keep them</button><button class="btn btn-danger" data-reset-yes>Reset demo</button></div></div>`; box.querySelector('[data-reset-keep]').focus(); return; }
@@ -420,11 +499,75 @@ app.addEventListener('click', async (e) => {
   if (t.hasAttribute('data-reset-yes')) { t.disabled = true; try { await postJSON(`/api/families/${ME.code}/reset`, {}); seenRows.clear(); toast('Demo reset. Ready for a fresh start.'); } catch (err) { t.disabled = false; toast(err.message, 'eye'); } return; }
   if (t.dataset.tab) { famTab = t.dataset.tab; renderFamily(); window.scrollTo({ top: 0 }); }
   else if (t.hasAttribute('data-cam')) openCamera();
+  else if (t.hasAttribute('data-loves')) openLoves();
+  else if (t.dataset.mem) openMemory(t.dataset.mem);
+  else if (t.dataset.album) openAlbum(+t.dataset.album);
   else if (t.dataset.react) openReaction(t.dataset.react);
   else if (t.dataset.share) { const url = t.dataset.share; try { if (navigator.share) await navigator.share({ title: 'Join our family on Cognii', text: `Join us on Cognii to share moments with ${F.parent.callName}.`, url }); else { await navigator.clipboard.writeText(url); toast('Invite link copied'); } } catch {} }
   else if (t.hasAttribute('data-pause')) { await postJSON(`/api/families/${ME.code}/paused`, { paused: !F.paused }); toast(!F.paused ? 'Recording paused. They still see what you send.' : 'Recording resumed'); }
   else if (t.hasAttribute('data-leave')) { store.set({}); ME = {}; location.hash = ''; location.reload(); }
 });
+
+/* what they love: asked in context, never required */
+const LOVES = ['Music', 'Grandkids', 'Old photos', 'Cooking', 'Faith', 'Garden', 'Sports', 'Pets', 'Travel', 'Dancing'];
+function openLoves() {
+  const cn = F.parent.callName; const picked = new Set(F.parent.loves || []);
+  const extra = [...picked].filter((x) => !LOVES.includes(x));
+  const wrap = document.createElement('div'); wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lvT"><div class="grab"></div>
+   <h2 id="lvT" class="q" style="margin:4px 0 6px">What does ${esc(cn)} love?</h2><p class="hint" style="margin:0 0 16px">Pick a few. I’ll suggest small moments to share.</p>
+   <div class="chips">${[...LOVES, ...extra].map((o) => `<button class="chip" data-chip="${esc(o)}" aria-pressed="${picked.has(o)}">${esc(o)}</button>`).join('')}<button class="chip" data-other aria-pressed="false">Something else…</button></div>
+   <input class="field-big" id="loveOther" placeholder="Type it, e.g. Fishing" maxlength="30" hidden style="margin-top:12px">
+   <div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-save>Save</button><button class="btn btn-link" data-skip>Skip</button></div></div>`;
+  document.body.appendChild(wrap); app.inert = true;
+  const close = () => { wrap.remove(); app.inert = false; };
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  wrap.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('[data-close]')) return close();
+    const chip = t.closest('[data-chip]');
+    if (chip) { haptic(8); const v = chip.dataset.chip; picked.has(v) ? picked.delete(v) : picked.add(v); chip.setAttribute('aria-pressed', picked.has(v)); return; }
+    if (t.closest('[data-other]')) { const i = wrap.querySelector('#loveOther'); i.hidden = false; t.closest('[data-other]').setAttribute('aria-pressed', 'true'); i.focus(); return; }
+    if (t.closest('[data-skip]')) { ME.lovesSkip = true; store.set(ME); close(); renderFamily(); return; }
+    if (t.closest('[data-save]')) {
+      const other = wrap.querySelector('#loveOther').value.trim(); if (other) picked.add(other);
+      try { F = await postJSON(`/api/families/${ME.code}/loves`, { loves: [...picked] }); close(); renderFamily(); toast(picked.size ? 'Thanks! Ideas are on your storyline.' : 'Saved'); }
+      catch (err) { toast(err.message, 'eye'); }
+    }
+  });
+}
+
+/* one moment, and an album of ${ALBUM} */
+function simpleSheet(html, onClick) {
+  const ret = document.activeElement; const wrap = document.createElement('div'); wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssT"><div class="grab"></div>${html}</div>`;
+  document.body.appendChild(wrap); app.inert = true;
+  const close = () => { wrap.remove(); app.inert = false; ret && ret.focus && ret.focus(); };
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  wrap.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) return close(); onClick && onClick(e, close); });
+  const b = wrap.querySelector('.sheet [aria-label=Close]'); b && b.focus();
+  return close;
+}
+const sheetHead = (title) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><h2 id="ssT" style="font-size:20px;font-weight:700;margin:0">${title}</h2><button class="btn btn-icon" data-close aria-label="Close">${ic('x')}</button></div>`;
+function openMemory(id) {
+  const m = F.memories.find((x) => x.id === id); if (!m) return; const r = reactionsFor(m.id)[0]; const by = memberById(m.from); const cn = F.parent.callName;
+  simpleSheet(`${sheetHead(esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo')))}
+   <div class="mem-big">${m.kind === 'video' ? `<video src="${m.url}" controls playsinline></video>` : `<img src="${m.url}" alt="">`}</div>
+   <div class="meta"><span>From <b>${by.id === ME.memberId ? 'you' : esc(by.name)}</b></span><span><b>${dayLabel(m.sentAt)}</b>, ${fmtT(m.sentAt)}</span></div>
+   <div style="margin:10px 0 14px">${pill(m.status)}</div>
+   ${r ? `<button class="btn btn-primary chunky btn-block" data-watch="${r.id}">${ic('play')}Watch ${esc(cn)}’s reaction · ${len(r.len)}</button>` : ''}
+   <button class="btn btn-secondary btn-block" data-close style="margin-top:10px">Done</button>`,
+  (e, close) => { const w = e.target.closest('[data-watch]'); if (w) { close(); openReaction(w.dataset.watch); } });
+}
+function openAlbum(k) {
+  const set = albumSet(F, k); if (set.length < ALBUM) return; const cn = F.parent.callName; const n = set.filter((m) => reactionsFor(m.id)[0]).length;
+  simpleSheet(`${sheetHead(`Album ${k}`)}
+   <p class="tl-m" style="margin:0 0 12px">${ALBUM} moments · ${shortDate(set[0].sentAt)} – ${shortDate(set[ALBUM - 1].sentAt)} · ${n} ${n === 1 ? 'reaction' : 'reactions'} from ${esc(cn)}</p>
+   <div class="alb-grid">${set.map((m) => { const r = reactionsFor(m.id)[0]; return `<button class="alb-tile" data-open="${m.id}"><span class="alb-pic">${mediaTag(m)}${r ? `<span class="alb-heart" aria-label="${esc(cn)} reacted">${ic('heart')}</span>` : ''}</span>
+     <b>${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</b><span class="s">${shortDate(m.sentAt)} · ${fmtT(m.sentAt)}</span></button>`; }).join('')}</div>
+   <button class="btn btn-secondary btn-block" data-close style="margin-top:14px">Done</button>`,
+  (e, close) => { const t = e.target.closest('[data-open]'); if (t) { close(); openMemory(t.dataset.open); } });
+}
 
 /* reaction sheet */
 let sheetRet = null;
@@ -462,16 +605,19 @@ async function openCamera(facing = 'environment') {
   el.innerHTML = `<video id="cv" playsinline muted autoplay class="${facing === 'user' ? 'mirror' : ''}"></video>
    <div class="cam-top"><button class="cam-btn" data-c="close" aria-label="Close camera">${ic('x')}</button><button class="cam-btn" data-c="flip" aria-label="Switch camera">${ic('flip')}</button></div>
    <div class="cam-hint" id="camHint">Tap for photo · hold for video</div>
-   <div class="cam-bottom"><label class="cam-btn" aria-label="Choose from library" style="cursor:pointer">${ic('image')}<input type="file" accept="image/*,video/*" class="sr" id="lib"></label>
-    <button class="shutter" id="shut" aria-label="Take photo. Hold to record video."><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" stroke="#FF3B30" stroke-width="5" stroke-dasharray="245" stroke-dashoffset="245" id="ring"/></svg><i></i></button>
-    <span style="width:48px"></span></div>`;
+   <div class="cam-bottom"><div class="cam-opt"><label class="cam-btn" aria-label="Choose from library" style="cursor:pointer">${ic('image')}<input type="file" accept="image/*,video/*" class="sr" id="lib"></label><span aria-hidden="true">Library</span></div>
+    <button class="shutter" id="shut" aria-label="Take photo. Hold to record video."><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" style="stroke:var(--brick)" stroke-width="5" stroke-dasharray="245" stroke-dashoffset="245" id="ring"/></svg><i></i></button>
+    <div class="cam-opt"><label class="cam-btn" aria-label="Use the phone’s camera app" style="cursor:pointer">${ic('camera')}<input type="file" accept="image/*,video/*" capture="environment" class="sr" id="nat"></label><span aria-hidden="true">Phone camera</span></div></div>`;
   document.body.appendChild(el); app.inert = true;
-  cam = { el, facing, stream: null, blob: null, rec: null };
-  try {
-    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true })
-      .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false }));
-    const v = el.querySelector('#cv'); v.srcObject = cam.stream; await v.play().catch(() => {});
-  } catch (e) { el.querySelector('#camHint').textContent = camHelp(e) + ' You can still pick from your library.'; }
+  cam = { el, facing, stream: null, blob: null, rec: null }; const me = cam;
+  // Photos and videos from the phone's own camera app or the library go through the same review and send.
+  // Attached before the camera starts, so a pick made while the permission prompt is open still works.
+  const pick = async (e) => { const file = e.target.files[0]; if (!file) return;
+    const isVideo = file.type.startsWith('video') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name || '');
+    if (file.size > (CLOUDMODE ? 50 : 300) * 1024 * 1024) { const h = el.querySelector('#camHint'); if (h) h.textContent = CLOUDMODE ? 'That video is too big to send. Try one under 20 seconds.' : 'That video is too big to send. Try one under a minute.'; return; }
+    if (isVideo) return review(file, 'video');
+    review(await shrinkPhoto(file), 'photo'); };
+  el.querySelector('#lib').addEventListener('change', pick); el.querySelector('#nat').addEventListener('change', pick);
   const shut = el.querySelector('#shut'); let holdT = 0, recording = false, t0 = 0, raf = 0;
   const startRec = () => {
     if (!cam.stream || !window.MediaRecorder) return; recording = true; haptic(15); shut.classList.add('is-rec');
@@ -492,9 +638,6 @@ async function openCamera(facing = 'environment') {
   shut.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]'); if (!c) return; haptic(8);
     if (c.dataset.c === 'close') closeCamera(); if (c.dataset.c === 'flip') openCamera(cam.facing === 'user' ? 'environment' : 'user'); if (c.dataset.c === 'retake') openCamera(cam.facing); if (c.dataset.c === 'send') sendMemory(); });
-  el.querySelector('#lib').addEventListener('change', async (e) => { const file = e.target.files[0]; if (!file) return;
-    if (file.type.startsWith('video')) return review(file, 'video');
-    review(await shrinkPhoto(file), 'photo'); });
   function snapPhoto() {
     const v = el.querySelector('#cv'); if (!v.videoWidth) return; haptic([8, 30]);
     const c = document.createElement('canvas'); const max = 1600; const sc = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
@@ -516,33 +659,48 @@ async function openCamera(facing = 'environment') {
     el.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { el.querySelector('#cap').value = b.dataset.p; haptic(8); }));
     el.querySelector('#cap').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMemory(); });
   }
+  // The camera starts last, once every button works, so Library and Phone camera work while the permission prompt is open.
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false }));
+    // The camera finished starting after the camera closed or a library/phone-camera pick: turn it straight off.
+    if (cam !== me || me.blob) { stream.getTracks().forEach((t) => t.stop()); return; }
+    cam.stream = stream; const v = el.querySelector('#cv'); v.srcObject = stream; await v.play().catch(() => {});
+  } catch (e) { if (cam !== me || me.blob) return; el.querySelector('#camHint').textContent = camHelp(e) + ' You can still use Phone camera or Library below.'; }
 }
 function closeCamera(silent) { if (!cam) return; try { cam.rec && cam.rec.state === 'recording' && cam.rec.stop(); } catch {} if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop()); cam.el.remove(); cam = null; app.inert = false; }
 function sendMemory() {
   if (!cam || !cam.blob || cam.sending) return; cam.sending = true;
   const el = cam.el; const btn = el.querySelector('[data-c=send]'); btn.disabled = true; btn.lastChild.textContent = 'Sending…';
   const bar = el.querySelector('.upl'); bar.hidden = false;
-  const cap = el.querySelector('#cap').value; const before = F.streak.days; const firstToday = !F.streak.sharedToday;
+  const cap = el.querySelector('#cap').value; const before = F.streak.days; const count0 = F.memories.length; const firstToday = !F.streak.sharedToday;
   const blob = cam.blob, type = blob.type || (cam.kind === 'video' ? 'video/mp4' : 'image/jpeg');
   const fail = (msg) => { if (!cam) return; cam.sending = false; btn.disabled = false; btn.lastChild.textContent = 'Try again'; bar.hidden = true; toast(msg || 'Couldn’t send. Check the connection and try again.', 'eye'); haptic([30, 30, 30]); };
   // Network drops and server hiccups retry by themselves (3 tries); other errors stop and say why.
-  const attempt = (n) => {
+  let ready = null; // cloud: the file goes to storage once; retries only repeat the small request
+  const attempt = async (n) => {
+  const prog = (e) => { if (e.lengthComputable) bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; };
+  const retry = () => { if (n < 3 && cam) { btn.lastChild.textContent = 'Retrying…'; bar.firstChild.style.width = '0%'; setTimeout(() => attempt(n + 1), 1000 * n); return true; } return false; };
+  if (!ready) { try { ready = await mediaBody(blob, type, prog); } catch (e) { if (/^upload 4/.test(e.message)) return fail('That file is too big to send. Try a shorter one.'); if (!retry()) fail(); return; } }
+  if (!cam || cam.el !== el) return; // camera closed or retaken while the file was uploading: do not send it
   const xhr = new XMLHttpRequest();
   xhr.open('POST', `/api/families/${ME.code}/memories?memberId=${encodeURIComponent(ME.memberId)}&caption=${encodeURIComponent(cap)}`);
-  xhr.setRequestHeader('Content-Type', type);
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; };
-  const retry = () => { if (n < 3 && cam) { btn.lastChild.textContent = 'Retrying…'; bar.firstChild.style.width = '0%'; setTimeout(() => attempt(n + 1), 1000 * n); return true; } return false; };
+  xhr.setRequestHeader('Content-Type', ready.type);
+  if (!CLOUDMODE) xhr.upload.onprogress = prog;
   xhr.onload = () => {
     if (xhr.status >= 500 && retry()) return;
     if (xhr.status >= 300) { let m; try { m = JSON.parse(xhr.responseText).error; } catch {} return fail(m); }
-    closeCamera(); famTab = 'story'; haptic([10, 40, 10]);
+    kick(); if (cam && cam.el === el) closeCamera(); famTab = 'story'; haptic([10, 40, 10]);
     const burst = document.createElement('div'); burst.className = 'sent-burst';
     const streakNow = firstToday ? before + 1 : before;
     burst.innerHTML = `<div>${firstToday && streakNow > 1 ? `<span class="streak" style="height:56px;font-size:24px;padding:0 18px">${ic('flame')}${streakNow}</span><span>${streakNow}-day streak!</span>` : `${ic('check')}<span>Sent to ${esc(F.parent.callName)}</span>`}</div>`;
-    document.body.appendChild(burst); if (firstToday) confetti(60); setTimeout(() => burst.remove(), 1600);
+    const albumNo = (count0 + 1) % ALBUM === 0 ? (count0 + 1) / ALBUM : 0;
+    if (albumNo) burst.innerHTML = `<div>${ic('image')}<span>Album ${albumNo} unlocked!</span></div>`;
+    document.body.appendChild(burst); if (firstToday || albumNo) confetti(albumNo ? 120 : 60); setTimeout(() => burst.remove(), albumNo ? 2200 : 1600);
+    if (albumNo) setTimeout(() => toast(`Album ${albumNo} is ready: your last ${ALBUM} moments`, 'image', { label: 'Open', fn: () => openAlbum(albumNo) }), 2300);
   };
   xhr.onerror = () => { if (!retry()) fail(); };
-  xhr.send(blob);
+  xhr.send(ready.body);
   };
   attempt(1);
 }
@@ -563,8 +721,17 @@ async function shrinkPhoto(file) {
 const PS = { started: false, state: 'home', mid: null, rec: null, stream: null, chunks: [], t0: 0, timers: [] };
 let wake = null, actx = null;
 const REL = { Daughter: 'Your daughter', Son: 'Your son', Grandchild: 'Your grandchild', Partner: 'Your partner' };
+// The parent's one key: brick rounded square on a solid base, the ii glyph in ivory, the word underneath.
+const keyBtn = (word, attrs = '', glyph = mark(BRAND.ivory, BRAND.ivory)) => `<div class="key-wrap"><button class="key" ${attrs} aria-label="${esc(word)}"><span class="face">${glyph}</span></button><p class="key-word" aria-hidden="true">${esc(word)}</p></div>`;
+const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="#FBF6EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sentence = (m) => { const b = memberById(m.from); const r = REL[b.relation]; return `${r ? r + ' ' : ''}${b.name} sent you ${m.kind === 'video' ? 'a video' : 'a photo'}`; };
-const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || m.status === 'watching') && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
+const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || (m.status === 'watching' && !(PS.finished && PS.finished.has(m.id)))) && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
+// When nothing is new: one still photo the family already shared, the same for a whole hour. No slideshow, no motion.
+const homePhoto = () => { const ps = F.memories.filter((x) => x.kind === 'photo' && !x.hidden && (x.status === 'reacted' || x.status === 'seen')).sort((a, b) => a.sentAt - b.sentAt);
+  return ps.length ? ps[Math.floor(Date.now() / 3600000) % ps.length] : null; };
+// The key's other signals beyond colour and shape: a soft sound and a vibration.
+function tapSound() { try { if (!actx) return; const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = 523.25;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .3); } catch {} }
 const favourite = () => F.memories.filter((m) => m.status === 'reacted' && !m.hidden).sort((a, b) => b.sentAt - a.sentAt)[0];
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PS.started) keepAwake(); });
@@ -572,12 +739,12 @@ function chime() { try { actx = actx || new (window.AudioContext || window.webki
   [[659.25, 0], [880, .18]].forEach(([fq, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = fq; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.18, t + d + .03); g.gain.exponentialRampToValueAtTime(.001, t + d + 1.2); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 1.3); }); } catch {} }
 async function parentApp() {
   stopPreview(); parentMode(true); connect('parent');
-  if (!F) { try { F = await api(`/api/families/${ME.code}`); } catch (e) { app.innerHTML = `<div class="sn"><div class="sn-mid"><p class="sn-say">Can’t connect right now</p><p class="sn-hint">${esc(e.message)}</p></div></div>`; return; } }
+  if (!F) { try { F = await api(`/api/families/${ME.code}`); } catch (e) { app.innerHTML = `<div class="sn"><div class="sn-mid"><p class="sn-say">Your screen will be ready in a moment</p></div></div>`; setTimeout(() => { if (ME.role === 'parent' && location.hash.startsWith('#parent')) parentApp(); }, 5000); return; } }
   onFamily = () => { if (PS.state === 'home' && PS.started) renderParent(); };
   onEvent = (e) => { if (e.type === 'memory:new' && PS.started) { chime(); haptic([20, 80, 20]); if (PS.state === 'home' || PS.state === 'done') { PS.state = 'home'; renderParent(true); } } };
   if (!PS.started) {
     const cn = F.parent.callName;
-    app.innerHTML = `<div class="sn"><div class="start-screen"><div class="orb"><div class="core">${ic('heart')}</div></div><p class="sn-say">${esc(F.parent.name)}’s screen</p></div><button class="big" id="go">${ic('play')}Start</button><p class="sn-hint">Tap once to turn on sound for ${esc(cn)}</p></div>`;
+    app.innerHTML = `<div class="sn"><div class="start-screen"><p class="sn-say">${esc(F.parent.name)}’s screen</p>${keyBtn('Tap to start', 'id="go"')}<p class="sn-hint">Tap once to turn on sound</p></div></div>`;
     $('#go').addEventListener('click', () => { startParent(); renderParent(); }, { once: true });
     return;
   }
@@ -598,29 +765,30 @@ function dayLine() { const n = new Date(); return `<div class="sn-day"><b>${n.to
 function renderParent(arrive) {
   clearTimers();
   const m = nextNew(); const fav = favourite(); const by = m && memberById(m.from);
+  const still = !m && homePhoto(); const fresh = still && still.id !== PS.stillId; PS.stillId = still ? still.id : null;
   app.innerHTML = `<div class="sn">${dayLine()}<div class="sn-mid">
-    <div class="orb ${m ? 'new' : ''} ${arrive ? 'arrive' : ''}"><div class="core">${m ? (by.avatar ? `<img src="${by.avatar}" alt="">` : `<span class="ini" aria-hidden="true">${esc(by.name[0])}</span>`) : ic('heart')}</div></div>
+    ${still ? `<div class="sn-still ${fresh ? 'fade-in' : ''}"><img src="${still.url}" alt=""></div>` : !m ? `<div class="sn-friend">${kin('happy', 'kin-xl')}</div>` : `<div class="orb ${m ? 'new' : ''} ${arrive ? 'arrive' : ''}"><div class="core">${m ? (by.avatar ? `<img src="${by.avatar}" alt="">` : `<span class="ini" aria-hidden="true">${esc(by.name[0])}</span>`) : ic('heart')}</div></div>`}
     <p class="sn-say">${m ? esc(sentence(m)) : `Good ${partOfDay()}, ${esc(F.parent.name)}`}</p>
-    ${!m && !fav ? `<p class="sn-hint" style="margin:0">Your family will send something soon</p>` : ''}
    </div>
-   ${m || fav ? `<div><button class="big" data-p="${m ? m.id : fav.id}">${ic(m ? 'play' : 'heart')}${m ? 'See it' : 'Show me a memory'}</button>${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;
+   ${m || fav ? `<div>${keyBtn(m ? 'Tap to see' : 'Tap for a memory', `data-p="${m ? m.id : fav.id}"`)}${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;
   const b = app.querySelector('[data-p]'); if (b) b.addEventListener('click', () => watch(b.dataset.p), { once: true });
   if (arrive && m) say(sentence(m));
 }
 async function watch(mid) {
-  if (PS.state !== 'home') return; PS.state = 'starting'; PS.mid = mid; haptic(10);
+  if (PS.state !== 'home') return; PS.state = 'starting'; PS.mid = mid; haptic(10); tapSound();
   const m = F.memories.find((x) => x.id === mid); const by = memberById(m.from);
-  postJSON(`/api/families/${ME.code}/memories/${mid}/status`, { status: 'watching' }).catch(() => {});
+  const told = postJSON(`/api/families/${ME.code}/memories/${mid}/status`, { status: 'watching' }).catch(() => null);
   const rel = (REL[by.relation] || '').toLowerCase();
   // Draw the view inside the tap, with the memory hidden until the camera is rolling, so the first look is captured.
   app.innerHTML = `<div class="sn"><div class="sn-view"><div class="stage pending">
-    ${m.kind === 'video' ? `<video id="mv" src="${m.url}" playsinline preload="auto"></video>` : `<img id="mi" src="${m.url}" alt="">`}</div>
-    <div>${m.caption ? `<p class="sn-caption">${esc(m.caption)}</p>` : ''}<p class="sn-from">From ${rel ? rel + ' ' : ''}${esc(by.name)}</p></div></div>
+    ${m.kind === 'video' ? `<video id="mv" src="${m.url}" playsinline preload="auto"></video>` : `<img id="mi" src="${m.url}" alt="">`}</div></div>
     <div><button class="big sec wait" data-done aria-hidden="true" tabindex="-1">${ic('square')}I’m done</button></div></div>`;
   const v = $('#mv');
   // iPhone only allows a video to play with sound if play() starts inside the tap: start it now, pause until the camera is ready.
   if (v) { v.muted = false; const p = v.play(); if (p) p.then(() => { if (PS.state === 'starting') v.pause(); }).catch(() => {}); }
   let capturing = false;
+  // Cloud: news of "pause recording" can be a second late here, so take the server's word before the camera starts.
+  if (CLOUDMODE) { const r = await told; if (r && typeof r.paused === 'boolean') F.paused = r.paused; }
   if (!F.paused) {
     try { PS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 } }, audio: true });
       const mime = pickMime(true); PS.chunks = []; PS.rec = new MediaRecorder(PS.stream, mime ? { mimeType: mime } : undefined);
@@ -629,11 +797,21 @@ async function watch(mid) {
   }
   PS.state = 'playing';
   const stage = app.querySelector('.stage');
-  if (capturing) { stage.classList.add('recording'); stage.insertAdjacentHTML('afterbegin', '<div class="rec" role="status"><i></i>Recording</div>'); }
+  // The camera bar sits above the memory, never on top of it. On: the person sees their own live picture, the words
+  // and a clock of how long the camera has been on. Off (recording paused, or the camera would not start): it says so.
+  if (capturing) {
+    stage.classList.add('recording');
+    stage.insertAdjacentHTML('beforebegin', '<div class="cam-bar on"><video class="cam-me" muted playsinline autoplay aria-label="You, on camera now"></video><div class="rec" role="status">Camera and sound on</div><span class="cam-time" role="timer" aria-label="Camera on for">0:00</span></div>');
+    const me = app.querySelector('.cam-me'); me.muted = true; /* they must never hear their own microphone */ me.srcObject = PS.stream; me.play().catch(() => {});
+    const clock = app.querySelector('.cam-time');
+    PS.timers.push(setInterval(() => { const s = Math.floor((Date.now() - PS.t0) / 1000); clock.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500));
+  } else stage.insertAdjacentHTML('beforebegin', `<div class="cam-bar off" role="status"><span class="cam-me">${ic('camOff')}</span><div class="cam-say">Camera off</div></div>`);
   stage.classList.remove('pending');
   const done = app.querySelector('[data-done]');
   done.addEventListener('click', () => finishWatch(), { once: true });
-  PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 15000));
+  // "I'm done" ends the watching and the recording whenever they like. It waits 3 s so a shaky double tap on
+  // "Tap to see" cannot end the clip at once.
+  PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 3000));
   PS.timers.push(setTimeout(() => finishWatch(), 120000));
   if (v) {
     try { v.currentTime = 0; } catch {}
@@ -644,12 +822,13 @@ async function watch(mid) {
 }
 // Uploads a blob, retrying network errors and server hiccups with backoff (1, 2, 4, 8 s).
 async function uploadRetry(url, blob, tries = 5) {
-  let lastErr = 'Couldn’t send. Check the connection and try again.';
+  let lastErr = 'Couldn’t send. Check the connection and try again.'; let p = null;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+      p = p || await mediaBody(blob);
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': p.type }, body: p.body });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) return j;
+      if (r.ok) { kick(); return j; }
       lastErr = j.error || lastErr;
       if (r.status < 500 && r.status !== 408 && r.status !== 429) break;
     } catch {}
@@ -660,11 +839,14 @@ async function uploadRetry(url, blob, tries = 5) {
 async function finishWatch() {
   if (PS.state !== 'playing') return; PS.state = 'ending'; clearTimers();
   const m = F.memories.find((x) => x.id === PS.mid); const by = memberById(m.from);
+  (PS.finished = PS.finished || new Set()).add(m.id); // its clip may still be uploading: never offer it again as new
   const v = $('#mv'); if (v) v.pause();
   let captured = false;
   if (PS.rec) {
     const rec = PS.rec, secs = (Date.now() - PS.t0) / 1000;
-    const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(PS.chunks, { type: (rec.mimeType || 'video/mp4').split(';')[0] })); try { rec.stop(); } catch { res(null); } });
+    // If the phone already ended the recording (a call came in, another app took the camera), "stop" has fired and
+    // will not fire again: finish with what was recorded. A 2 s safety net covers a stop event that never arrives.
+    const blob = await new Promise((res) => { const fin = () => res(new Blob(PS.chunks, { type: (rec.mimeType || 'video/mp4').split(';')[0] })); if (rec.state === 'inactive') return fin(); rec.onstop = fin; try { rec.stop(); } catch { res(null); } setTimeout(fin, 2000); });
     PS.stream.getTracks().forEach((t) => t.stop()); PS.rec = null; PS.stream = null;
     if (blob && blob.size) { captured = true;
       uploadRetry(`/api/families/${ME.code}/memories/${m.id}/reactions?len=${secs.toFixed(1)}`, blob)
@@ -673,10 +855,11 @@ async function finishWatch() {
   } else postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'seen' }).catch(() => {});
   m.status = captured ? 'reacted' : (m.status === 'reacted' ? 'reacted' : 'seen');
   PS.state = 'done';
-  app.innerHTML = `<div class="sn" data-home style="cursor:pointer">${dayLine()}<div class="sn-mid"><div class="orb done"><div class="core">${ic('heart')}</div></div><p class="sn-say">${captured ? `${esc(by.name)} will see how you felt` : `That was from ${esc(by.name)}`}</p></div></div>`;
   const home = () => { if (PS.state !== 'done') return; PS.state = 'home'; renderParent(); };
-  app.querySelector('[data-home]').addEventListener('click', home);
-  PS.timers.push(setTimeout(home, 8000));
+  if (!captured) { home(); return; }
+  // Shared: a flat tick and who it went to. Nothing to tap; home comes back by itself.
+  app.innerHTML = `<div class="sn">${dayLine()}<div class="sn-mid"><div class="key static shared-mark">${tick}</div><p class="sn-say">Shared with <span class="key-word">${esc(by.name)}</span></p></div></div>`;
+  PS.timers.push(setTimeout(home, 3000));
 }
 
 route();

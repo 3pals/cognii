@@ -1,6 +1,7 @@
 # BRAND_cognii.md
 
-**Version:** 0.2 · 2026-12-05 (parent-screen palette from the ICP colour study; draft, for the hackathon)
+**Version:** 0.4 · 2026-12-05 (Cindy's visual identity summary: "Tap" on every parent key, "Camera and sound on", tick + name when shared, flat sand Kin)
+**Earlier:** 0.3 · 2026-12-05 (identity v0.2 from the team's "Cognii logo draft and visual identity" board: ivory, charcoal, brick, the ii logo, Atkinson Hyperlegible, keycap buttons; applies to the whole product)
 **Covers:** Cognii, a memory-care app for families and senior communities.
 **Sits on:** `DESIGN_SYSTEM.md` 2.0. Same structure as `BRAND.md` (Opucom). Locked design-system rules are unchanged.
 
@@ -21,34 +22,44 @@
 
 ---
 
-## 02. Base tokens
+## 02. Identity (v0.2, from the team's visual identity board)
 
-Neutrals, status colours, dark mode, chart colours and typography: **identical to `BRAND.md` §02** (locked by the design system).
+Source: claude.ai artifact "Cognii logo draft and visual identity" (team board, Dec 5). **One identity for the whole product, light only: no dark mode anywhere.**
 
-### Accent
+### Logo
+- **The mark: two i's.** Two people side by side, built like keys you can press. Each i is a round head (circle) over a rounded pill body. The left i is charcoal; the right i's head is **brick**: the moment of reaction.
+- **Wordmark:** `cogn` in **Nunito ExtraBold** (wordmark only), followed by the mark in place of "ii". Flat at text sizes.
+- **Keycap depth** (large mark and app icon only): a solid darker base offset under each shape. Never blurred shadow or emboss.
+- **App icon = the reaction key:** ivory ii on a brick rounded square. Full-bleed brick in the PNG icons (the phone rounds the corners).
+- Small sizes drop the base; under 24px the mark is one colour.
+- Code: `mark()` and `wordmark()` in `public/app.js`; `public/icon.svg`, `icon-180/192/512.png`.
 
-Same default blue as Opucom (`#0A63D6`, dark `#2F6FDB`, dark text `#7CB0F7`). Reason: white on it is 5.4:1, it reads clearly to older eyes on a large button, and it is far from the red used for "Recording".
-
-Family app and onboarding only. The parent's screen does **not** use the blue accent (blue perception fades first with dementia).
-
-### Parent (senior) screen palette (spec override 9, from the ICP colour study)
-
-Always light, never dark mode. Contrast checked with the WCAG formula.
+### Colour
 
 | Token | Value | Use | Contrast |
 | --- | --- | --- | --- |
-| `--sn-bg` | `#FBF6EE` (evening `#F2E4CF`) | The plain warm field behind everything, photos included | — |
-| `--sn-text` | `#1F1A16` | Day name, sentence, caption | 16.0:1 day, 13.8:1 evening |
-| `--sn-text-2` | `#3A3029` | Date line, sender, hint | 11.9:1 day, 10.3:1 evening |
-| `--sn-accent` | `#742A16` (pressed `#5A200F`) | **The one big button only** | white label 10.1:1; 8.0:1 against the evening field |
-| `--sn-fill` | `#EADFD0` (evening `#E4D3BC`) | Idle orb, "I'm done" button | dark text 13.1:1 |
-| `--sn-line` | `#3A3029` | 2–3px outlines (orb, secondary button) | — |
-| `--sn-rec` / `--sn-rec-dot` | `#D92D20` / `#FF5A47` | Recording frame / still dot | — |
-| `--sn-chip` | `#1F1A16` | "Recording" chip, white word | 17.2:1 |
-| `--senior-btn-h` | 96px | The one big button | — |
-| `--senior-radius` | 24px | Big button and memory frame | — |
+| `--ivory` | `#FBF6EE` | The ground everywhere | — |
+| `--charcoal` | `#2A2630` | Text and icons. Never a large field | 13.8:1 on ivory, 11.8:1 on evening |
+| `--brick` | `#9E3524` | **The one key** on each screen and the logo's dot. Nothing else | 6.5:1 on ivory; ivory label 6.5:1; 5.6:1 on evening |
+| `--brick-base` / `--brick-pressed` | `#6E2216` / `#8A2E1F` | The key's solid base / pressed face | ivory on pressed 7.8:1 |
+| `--evening` | `#F1E4D0` | Parent ground from 5 pm | — |
+| `--sand` / `--sand-deep` | `#EADFCF` / `#D9CAB3` | Borders, selected tiles, quiet fills, secondary key base | — |
+| `--ink-blue` | `#2F4A6B` | Family side only: links, focus ring, info status | 8.4:1 on ivory |
+| `--warm-grey` | `#6B6258` | Family side only: secondary text | 5.6:1 on ivory, 6.0:1 on white |
 
-Never on the parent's screen: blue, pastels, glows, shadows, gloss, textures, large black areas, looping or fast motion, tints or filters on photos.
+Rules: no light blues, no pastels, no blue-versus-green meaning, no tints or filters on photos, no gradients, patterns, gloss or blur shadows, no second accent. Colours that must be told apart differ by 30+ luminance points.
+
+### Type
+- **Atkinson Hyperlegible** (Braille Institute, for low vision), 400 and 700 only, for all interface text. Parent screen: **28px minimum**. Family side: 16px minimum.
+- **Noto Sans SC / TC** for Chinese at matching weights, never thin or light (in the font fallback list; not loaded yet).
+- **Nunito ExtraBold** for the wordmark only.
+- Loaded from Google Fonts in `public/index.html`, with system fallbacks.
+
+### The key (buttons)
+- Parent: the app icon made big enough to press. Rounded square, 25% corners, `min(200px, 52vw, 26dvh)`, centred in the lower third, ivory ii glyph, the word underneath, always with "Tap" ("Tap to see", "Tap for a memory", "Tap to start"), plus a soft tap sound. A solid brick base 7% of its height; pressed, the face sinks onto it. Still: no pulsing.
+- Button states: ready, pressed, capturing (the chip "Camera and sound on") and shared (the key with an ivory tick and the sender's first name, e.g. "Maya").
+- Kin, the avatar (board: Avatar v3): one figure from the ii logo in brick, ivory eyes, charcoal pupils. Flat, no gradient. Breathes slowly; a tap makes it wriggle and laugh once. On the parent's screen only on the quiet home, never over a photo.
+- Family: the same key as the one main action per screen (56px chunky buttons with a 4px brick base), and the camera button in the tab bar as a brick rounded square. Secondary buttons: white with a sand border and sand base.
 
 ### Status mapping (five locked colours)
 
@@ -63,20 +74,21 @@ Never on the parent's screen: blue, pastels, glows, shadows, gloss, textures, la
 | Tablet not set up (People) | warning | clock |
 | Recording paused (People) | info | eye |
 
-Avatars are neutral (`--fill` with a `--text` initial); "You" uses `--accent-soft`. No per-person colours.
+Avatars are neutral (`--fill` with a `--text` initial). No per-person colours.
 
 ---
 
 ## 03. Voice and words
 
-- **To seniors:** first names, five words or fewer, present tense. "Maya sent you photos." "See it." "Maya will see how you felt." Never "Error", never a question they must answer.
+- **To seniors:** first names, five words or fewer, present tense. "Maya sent you photos." "Tap to see." "Camera and sound on." "Maya." Never "Error", never a question they must answer.
 - **To family:** warm and plain. "Dad reacted to the picnic." "Not seen yet." "Sent to Dad." No exclamation marks, no emoji.
 - **Names:** family calls the senior what they call them (Dad, Nana, Lolo), set per family member. Seniors see the family member's first name.
 - **Formats:** as `BRAND.md` §03 (times `3:30 PM`, dates `Sat, Dec 5`). Clip length as `0:42`.
 
 ## 04. Signature details
 
-1. **The orb** on the senior home: a still circle that shows the sender's face in a thick dark ring.
-2. **The one big button** that changes with the step.
-3. **The storyline:** each memory and, below it, the reaction it brought back, joined by a thin line.
-4. **"From Maya · Sat, Dec 5"** context line on every memory.
+1. **The ii logo and the key**: the brand is the thing you tap.
+2. **The orb** on the senior home: a still circle that shows the sender's face in a thick dark ring.
+3. **One key per screen**, whose word changes with the step.
+4. **The storyline:** each memory and, below it, the reaction it brought back, joined by a thin line.
+5. **"From Maya · Sat, Dec 5"** context line on every memory.
