@@ -14,6 +14,8 @@ async function phone(name) {
   page.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
   return page;
 }
+// A deployed copy (playwright.cloud.config.js) is slower than localhost: storage upload plus a 1 s poll.
+const T = (ms) => (process.env.COGNII_CLOUD ? ms * 4 : ms);
 const next = (p) => p.locator('[data-act=next]').click();
 const memRow = (p, caption) => p.locator('.tl-item', { hasText: caption });
 
@@ -66,7 +68,7 @@ test('3. family takes a photo with a caption and sends it; the orb lights up wit
   await fam.locator('[data-p="Remember this?"]').click();
   await expect(fam.locator('#cap')).toHaveValue('Remember this?');
   await fam.locator('[data-c=send]').click();
-  await expect(par.locator('.orb.new .core img')).toBeVisible({ timeout: 2000 });
+  await expect(par.locator('.orb.new .core img')).toBeVisible({ timeout: T(2000) });
   await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a photo');
   await expect(par.locator('.stage, .kb')).toHaveCount(0);  // memory never shows before the tap
   await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Not seen yet');
@@ -80,13 +82,13 @@ test('4. parent taps Tap to see; family shows Watching now within 2 s', async ()
   const hiddenWhilePending = await par.evaluate(() => { const st = document.querySelector('.stage'); const m = st.querySelector('img,video'); m.style.transition = 'none'; st.classList.add('pending');
     const o = getComputedStyle(m).opacity; st.classList.remove('pending'); m.style.transition = ''; return o; });
   expect(hiddenWhilePending).toBe('0');
-  await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Watching now', { timeout: 2000 });
+  await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Watching now', { timeout: T(2000) });
 });
 
 test('5. parent finishes; family shows Reacted within 5 s and the reaction plays', async () => {
-  await expect(par.locator('.key.static')).toBeVisible({ timeout: 16_000 });   // shared: a tick and the sender's name
+  await expect(par.locator('.key.static')).toBeVisible({ timeout: T(16_000) });   // shared: a tick and the sender's name
   await expect(par.locator('.key-word')).toHaveText('Maya');
-  await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Reacted', { timeout: 5000 });
+  await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Reacted', { timeout: T(5000) });
   await fam.locator('.toast button', { hasText: 'Watch' }).click();
   const v = fam.locator('.sheet .player video');
   await expect(v).toBeVisible();
@@ -94,7 +96,7 @@ test('5. parent finishes; family shows Reacted within 5 s and the reaction plays
   await fam.waitForFunction(() => { const v = document.querySelector('.sheet .player video'); return v && v.readyState >= 2; });
   await fam.keyboard.press('Escape');
   await expect(fam.locator('.sheet')).toHaveCount(0);
-  await expect(par.locator('.sn-say')).toHaveText(/Good (morning|afternoon|evening), Roberto/, { timeout: 10_000 });
+  await expect(par.locator('.sn-say')).toHaveText(/Good (morning|afternoon|evening), Roberto/, { timeout: T(10_000) });
 });
 
 test('6. hold-to-record video works and the parent screen plays it with sound', async () => {
@@ -109,12 +111,12 @@ test('6. hold-to-record video works and the parent screen plays it with sound', 
   await expect(fam.locator('video.shot')).toBeVisible();
   await fam.locator('#cap').fill('A little video');
   await fam.locator('[data-c=send]').click();
-  await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a video', { timeout: 5000 });
+  await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a video', { timeout: T(5000) });
   await par.getByRole('button', { name: 'Tap to see' }).click();
-  await par.waitForFunction(() => { const v = document.querySelector('#mv'); return v && !v.paused && v.currentTime > 0.3; }, null, { timeout: 8000 });
+  await par.waitForFunction(() => { const v = document.querySelector('#mv'); return v && !v.paused && v.currentTime > 0.3; }, null, { timeout: T(8000) });
   expect(await par.locator('#mv').evaluate((v) => v.muted)).toBe(false);
-  await expect(par.locator('.key.static')).toBeVisible({ timeout: 20_000 });
-  await expect(memRow(fam, 'A little video').locator('.pill')).toHaveText('Reacted', { timeout: 5000 });
+  await expect(par.locator('.key.static')).toBeVisible({ timeout: T(20_000) });
+  await expect(memRow(fam, 'A little video').locator('.pill')).toHaveText('Reacted', { timeout: T(5000) });
 });
 
 test('7. a second member joins with the code and sees the same storyline live', async () => {
@@ -135,8 +137,8 @@ test('7. a second member joins with the code and sees the same storyline live', 
   await sib.locator('#shut').click();
   await sib.locator('#cap').fill('Hi from Leo');
   await sib.locator('[data-c=send]').click();
-  await expect(memRow(fam, 'Hi from Leo')).toBeVisible({ timeout: 3000 });
-  await expect(par.locator('.sn-say')).toHaveText('Your son Leo sent you a photo', { timeout: 3000 });
+  await expect(memRow(fam, 'Hi from Leo')).toBeVisible({ timeout: T(3000) });
+  await expect(par.locator('.sn-say')).toHaveText('Your son Leo sent you a photo', { timeout: T(3000) });
 });
 
 test('8. delete clip removes the file and the memory becomes Seen · camera off', async () => {
@@ -160,10 +162,10 @@ test('9. pause recording: parent watches, no clip, status Seen · camera off', a
   await par.getByRole('button', { name: 'Tap to see' }).click();
   await expect(par.locator('.stage img')).toBeVisible();
   await expect(par.locator('.rec')).toHaveCount(0);
-  await expect(par.locator('.sn-say')).toHaveText(/Good (morning|afternoon|evening), Roberto/, { timeout: 16_000 });   // camera off: straight home
+  await expect(par.locator('.sn-say')).toHaveText(/Good (morning|afternoon|evening), Roberto/, { timeout: T(16_000) });   // camera off: straight home
   await expect(par.locator('.sn-still img')).toBeVisible();   // nothing new: a still family photo instead of the empty orb
   await fam.locator('[data-tab=story]').click();
-  await expect(memRow(fam, 'Hi from Leo').locator('.pill')).toHaveText('Seen · camera off', { timeout: 5000 });
+  await expect(memRow(fam, 'Hi from Leo').locator('.pill')).toHaveText('Seen · camera off', { timeout: T(5000) });
   await expect(memRow(fam, 'Hi from Leo').locator('.tl-react')).toHaveCount(0);
   await fam.locator('[data-tab=people]').click();
   await fam.locator('[data-pause]').click();   // resume for later runs
@@ -191,8 +193,8 @@ test('11. a photo from the phone’s own camera app (or the library) is sent lik
   await expect(fam.locator('img.shot')).toBeVisible();
   await fam.locator('#cap').fill('From the phone camera');
   await fam.locator('[data-c=send]').click();
-  await expect(memRow(fam, 'From the phone camera')).toBeVisible({ timeout: 5000 });
-  await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a photo', { timeout: 3000 });
+  await expect(memRow(fam, 'From the phone camera')).toBeVisible({ timeout: T(5000) });
+  await expect(par.locator('.sn-say')).toHaveText('Your daughter Maya sent you a photo', { timeout: T(3000) });
 });
 
 test('12. the storyline is a path, and every 10 moments unlock an album', async () => {
@@ -204,7 +206,7 @@ test('12. the storyline is a path, and every 10 moments unlock an album', async 
     await fam.locator('#cap').fill('Moment ' + i);
     await fam.locator('[data-c=send]').click();
     if (i === 10) await expect(fam.locator('.sent-burst', { hasText: 'Album 1 unlocked' })).toBeVisible();
-    await expect(memRow(fam, 'Moment ' + i)).toBeVisible({ timeout: 5000 });
+    await expect(memRow(fam, 'Moment ' + i)).toBeVisible({ timeout: T(5000) });
   }
   await expect(fam.locator('.alb-row.locked')).toContainText('Album 2');
   await fam.locator('[data-album="1"]').click();

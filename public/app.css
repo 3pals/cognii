@@ -308,3 +308,19 @@ button.alb-row:active{transform:translateY(3px);box-shadow:0 1px 0 var(--brick-b
 .mem-big{border-radius:16px;overflow:hidden;background:var(--surface-sunken);display:grid;place-items:center;max-height:56dvh}
 .mem-big img,.mem-big video{max-width:100%;max-height:56dvh;display:block;object-fit:contain}
 .sent-burst svg.i{color:var(--brick)}
+
+/* Gilbert's feedback, Dec 5: senior setup border, parent's-name preview, setup card, flat "shared" mark */
+.screen.senior{padding:calc(var(--safe-t) + 22px) 26px calc(var(--safe-b) + 28px)}
+.screen.senior::after{content:"";position:fixed;inset:6px;border:5px solid var(--brick);border-radius:30px;pointer-events:none;z-index:60}
+.greet-preview{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--surface-sunken);text-align:left}
+.greet-preview > span{font-size:13px;font-weight:700;color:var(--text-2)}
+.greet-preview b{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.setup-card{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 16px 18px;border-radius:20px;background:var(--surface);border:2px solid var(--brick);box-shadow:0 4px 0 var(--brick-base);text-align:center}
+.setup-card h2{margin:0;font-size:20px;font-weight:700;line-height:1.2;text-wrap:balance}
+.setup-card ol{margin:0;padding-left:22px;display:grid;gap:4px;text-align:left;font-size:15px;line-height:1.4}
+.setup-card .qr{width:132px;height:132px}
+.setup-card .big-code{font-size:32px}
+.key.static.shared-mark{width:min(140px,36vw);height:auto;aspect-ratio:1;border-radius:50%;background:var(--sn-text);display:grid;place-items:center}
+.key.shared-mark::before{content:none}
+.shared-mark svg{width:42%;height:auto}
+.sn-say .key-word{font-size:inherit;line-height:inherit}

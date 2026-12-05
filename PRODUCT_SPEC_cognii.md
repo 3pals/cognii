@@ -1,6 +1,6 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.6 · 2026-12-05 (storyline as a Duolingo-style path; an album unlocks every 10 moments; the team board's Avatar v3 replaces the Kin orb and appears on the parent's quiet home)
+**Version:** 1.7 · 2026-12-05 (hosted on Vercel with Supabase storage; Gilbert’s four screen changes; before that: storyline as a Duolingo-style path; an album unlocks every 10 moments; the team board's Avatar v3 replaces the Kin orb and appears on the parent's quiet home)
 **Earlier:** 1.5 · 2026-12-05 (Cindy's visual identity summary and Gilbert's screen feedback: 6-step onboarding, "Camera and sound on", tick + name when shared, a still family photo at home, the phone's own camera and library)
 **Earlier:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
 **Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
@@ -136,6 +136,15 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
    - Each memory is the hero: one at a time, large, `object-fit: contain` on the plain warm field, never tinted or filtered, **no Ken Burns zoom** (removed in 1.3).
    - Colour is never the only cue: every state also has a word.
    *Reason:* dementia weakens faint light/dark discrimination early and blue perception fades first; busy or moving visuals can be misread as objects, holes or movement. Claims that specific colours calm or agitate are mostly unproven, so **test with real users at different stages before the palette is locked.**
+
+## Decisions in 1.7 (Dec 5)
+- **Hosted on Vercel** (Edward): the app runs at https://cognii-alpha.vercel.app, free tiers only (Vercel Hobby + Supabase Free). The same `server.js` runs two ways. Local (`npm start`): files on disk and Socket.IO, as before. Cloud (Vercel, when `COGNII_STORE_URL` is set): a serverless function has no disk and no open sockets, so family state is one row per family in Supabase (`web_families`), photos, videos and clips go from the phone straight to a private Supabase Storage bucket with a one-time upload link, and phones ask the server for news once a second instead of holding a socket. Expect a photo to reach the parent's screen in about 3 seconds on Vercel (under 1 second locally).
+- **Who can reach the data**: the table and the bucket have no public access. Only the Supabase edge function `cognii-web` touches them, and it answers only to the Vercel server (shared key, kept in Vercel's settings, never in the repo). Media is viewed through 1-hour links; a deleted clip answers "not found" straight away. The family code is still the only thing a phone needs, same as locally.
+- **Limits of the free hosting**: every open phone makes about 60 small requests a minute. Fine for a demo and testing; a parent tablet left on all month would pass the free limits (Vercel 1M function calls, Supabase 500k edge calls a month). Before real use: replace the 1-second poll with a push channel.
+- **Parent's "shared" screen** (Gilbert): nothing to tap. A flat charcoal tick and "Shared with Maya", then home by itself after 3 seconds.
+- **Parent screen setup looks different from the family's screens** (Gilbert): a rounded brick border runs around every setup screen, so it is clear this is the senior's device. This is a second allowed use of brick besides the key and the logo's dot, on setup screens only (a helper is holding the phone at that point); the parent's everyday screen is unchanged.
+- **Parent's name step** (Gilbert): asks "What is Dad's first name?" with "Dad's name, not yours" and a live preview of the greeting on Dad's screen, so nobody types their own name twice.
+- **Family "ready" screen** (Gilbert): while the parent's screen is not set up, that is the main thing: "Almost there!", a setup card (warning pill, two steps, QR, code) and the key "Send the setup link". "I'll do this later" is the quiet link. No confetti until there is something to celebrate.
 
 ## Decisions in 1.6 (Dec 5)
 - **The storyline is a path** (Edward: like Duolingo's course path). One round node per moment with its photo, zig-zagging down the page, newest at the top. Beside each node: caption, sender, time, the status pill and the parent's reaction clip. Day names are small sand labels. Tap a node to open the moment full size, with **Watch Dad's reaction** when there is one.

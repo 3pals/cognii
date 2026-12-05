@@ -29,8 +29,27 @@ const say = (m) => { live.textContent = ''; setTimeout(() => (live.textContent =
 const api = async (url, opts = {}) => {
   const r = await fetch(url, opts); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Something went wrong. Check the connection and try again.');
+  if (opts.method && opts.method !== 'GET') kick();
   return j;
 };
+// Cloud (Vercel) has no sockets or disk: the Socket.IO script is an empty stub there, so `io` is missing.
+// The app then polls once a second, and files go straight to storage (see mediaBody).
+const CLOUDMODE = typeof io === 'undefined';
+let kick = () => {};
+// What to send as a request body for a photo, video or clip. Local: the file itself.
+// Cloud: upload the file to storage with a one-time link, then send its name as JSON.
+async function mediaBody(blob, type, onProgress) {
+  type = type || blob.type || 'application/octet-stream';
+  if (!CLOUDMODE) return { body: blob, type };
+  const up = await api('/api/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mime: type }) });
+  await new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('PUT', up.url); x.setRequestHeader('Content-Type', type.split(';')[0]);
+    if (onProgress) x.upload.onprogress = onProgress;
+    x.onload = () => (x.status < 300 ? res() : rej(new Error('upload ' + x.status))); x.onerror = () => rej(new Error('network'));
+    x.send(blob);
+  });
+  return { body: JSON.stringify({ file: up.file, mime: type }), type: 'application/json' };
+}
 const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const fmtT = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const dayLabel = (t) => { const d = new Date(t), n = new Date(); const y = new Date(); y.setDate(n.getDate() - 1);
@@ -113,13 +132,13 @@ function welcome() {
 
 /* ---------- onboarding engine ---------- */
 const OB = { flow: '', i: 0, d: {}, steps: [], dir: 1 };
-const callName = () => OB.d.callName || 'them';
+const callName = () => (OB.d.callName === 'Someone else' ? OB.d.otherName : OB.d.callName) || 'them';
 const FLOWS = {
   family: () => [
     { say: 'Hi, I’m Kin! Let’s get you sharing with someone you love. It takes a minute.', q: 'What’s your first name?', input: 'name', ph: 'e.g. Maya' },
     { say: () => `Nice to meet you, ${OB.d.name}!`, q: 'Who is this for?', tiles: 'callName', opts: [['Mom', 'heart'], ['Dad', 'heart'], ['Grandma', 'heart'], ['Grandpa', 'heart'], ['Someone else', 'users']], other: 'What do you call them?' },
     { say: () => `${callName()} is lucky to have you.`, q: () => `And you are ${callName()}’s…`, tiles: 'relation', opts: [['Daughter'], ['Son'], ['Grandchild'], ['Partner'], ['Other family']], two: true },
-    { q: () => `What’s ${callName()}’s first name?`, hint: 'So their screen can greet them by name.', input: 'parentName', ph: 'e.g. Roberto' },
+    { say: () => `Thanks! Now a little about ${callName()}.`, q: () => `What is ${callName()}’s first name?`, hint: () => `${callName()}’s name, not yours. Their screen greets them with it.`, input: 'parentName', ph: () => `${callName()}’s first name, e.g. Roberto`, greet: true },
     { say: () => `${callName()} will see your face whenever you send something. Faces are easier to recognise than names.`, q: 'Take a selfie', hint: 'Optional. You can add it later.', selfie: true },
     { q: () => `Before ${callName()}’s camera turns on`, consent: true, cta: 'I agree', submit: createFamily },
   ],
@@ -160,7 +179,7 @@ function renderStep() {
   const pct = Math.round(((OB.i + (s.hero ? 0.3 : 1)) / (total + 1)) * 100);
   let body = '';
   if (s.hero) body = `<div class="celebrate" style="flex:0;padding:12px 0">${kin('happy', 'kin-lg')}</div>`;
-  if (s.input) body = `<input class="field-big" id="obIn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(s.ph || '')}" value="${esc(d[s.input] || '')}" maxlength="40">`;
+  if (s.input) body = `<input class="field-big" id="obIn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(val(s.ph) || '')}" value="${esc(d[s.input] || '')}" maxlength="40">${s.greet ? `<div class="greet-preview"><span>On ${esc(callName())}’s screen</span><b>Good ${partOfDay()}, <span id="obGreet">${esc((d[s.input] || '').trim() || '…')}</span></b></div>` : ''}`;
   if (s.tiles) body = `<div class="tiles ${s.two ? 'two' : ''}" role="radiogroup">${s.opts.map(([l, i, sub]) => `<button class="tile" role="radio" data-tile="${esc(l)}" aria-checked="${d[s.tiles] === l}">${i ? `<span class="em">${ic(i)}</span>` : ''}<span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>
     ${s.other && d[s.tiles] === 'Someone else' ? `<input class="field-big" id="obOther" placeholder="${esc(s.other)}" value="${esc(d.otherName || '')}" maxlength="30">` : ''}`;
   if (s.chips) body = `<div class="chips">${s.opts.map((o) => `<button class="chip" data-chip="${esc(o)}" aria-pressed="${(d[s.chips] || []).includes(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -183,12 +202,12 @@ function renderStep() {
   // Same step redrawn (selfie taken, retake): no slide-in. New step: slide, and the bar springs from where it was.
   const same = OB.last === OB.flow + OB.i; OB.last = OB.flow + OB.i;
   const from = OB.pct == null ? pct : OB.pct; OB.pct = pct;
-  app.innerHTML = `<div class="screen ${same ? 'still' : OB.dir < 0 ? 'back' : ''}">
+  app.innerHTML = `<div class="screen ${same ? 'still' : OB.dir < 0 ? 'back' : ''} ${OB.flow === 'parent' ? 'senior' : ''}">
    <div class="ob-top"><button class="btn-icon btn" data-act="back" aria-label="${OB.i ? 'Back' : 'Close'}">${ic(OB.i ? 'left' : 'x')}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress"><i style="width:${from}%"></i></div></div>
    <div class="ob-body">
     ${sayText && !s.hero ? `<div class="kin-row">${kin(s.replyText ? 'wow' : 'happy', s.replyText ? 'hop' : '')}<div class="bubble">${esc(sayText)}</div></div>` : ''}
     ${s.hero ? `<div class="bubble" style="align-self:stretch">${esc(sayText)}</div>` : ''}
-    ${val(s.q) ? `<h1 class="q">${esc(val(s.q))}</h1>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}
+    ${val(s.q) ? `<h1 class="q">${esc(val(s.q))}</h1>` : ''}${s.hint ? `<p class="hint">${esc(val(s.hint))}</p>` : ''}
     ${body}
    </div>
    <div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-act="next" ${stepValid(s) ? '' : 'disabled'}>${esc(s.cta || 'Continue')}</button>
@@ -259,7 +278,7 @@ app.addEventListener('click', async (e) => {
 app.addEventListener('input', (e) => {
   if (!app.querySelector('.ob-top')) return;
   const s = OB.steps[OB.i], d = OB.d, t = e.target;
-  if (t.id === 'obIn') d[s.input] = t.value;
+  if (t.id === 'obIn') { d[s.input] = t.value; const g = $('#obGreet'); if (g) g.textContent = t.value.trim() || '…'; }
   if (t.id === 'obOther') d.otherName = t.value;
   if (t.id === 'obConsent') d.consent = t.checked;
   if (t.dataset.ci != null) {
@@ -283,14 +302,14 @@ async function findFamily() {
 }
 async function uploadAvatar(code, memberId) {
   if (!OB.d.selfie) return;
-  try { await fetch(`/api/families/${code}/members/${memberId}/avatar`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: OB.d.selfie }); } catch {}
+  try { const p = await mediaBody(OB.d.selfie, 'image/jpeg'); await fetch(`/api/families/${code}/members/${memberId}/avatar`, { method: 'POST', headers: { 'Content-Type': p.type }, body: p.body }); } catch {}
 }
 async function createFamily() {
   const d = OB.d; const cn = d.callName === 'Someone else' ? (d.otherName || 'them') : d.callName;
   const r = await postJSON('/api/families', { memberName: d.name, relation: d.relation, parentName: d.parentName, callName: cn, memory: d.memory, loves: d.loves, goal: d.goal, consent: d.consent, onBehalf: true });
   await uploadAvatar(r.code, r.memberId);
   ME = { code: r.code, memberId: r.memberId, role: 'family' }; store.set(ME);
-  celebrate({ title: 'Your family is ready!', sub: `Next, set up ${cn}’s phone or tablet with this code.`, code: r.code, setup: true });
+  celebrate({ code: r.code, setup: true, cn });
 }
 async function joinFamily() {
   const r = await postJSON(`/api/families/${OB.d.code}/members`, { name: OB.d.name, relation: OB.d.relation });
@@ -301,28 +320,44 @@ async function joinFamily() {
 async function finishParent() {
   ME = { code: OB.d.code, role: 'parent' }; store.set(ME);
   stopPreview(); OB.flow = '';
-  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(OB.d.family.parent.callName)}’s screen is ready</h1>
+  app.innerHTML = `<div class="screen fade senior"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(OB.d.family.parent.callName)}’s screen is ready</h1>
    <p class="hint" style="margin:0">When family sends something, it lights up here.</p></div>
    <div class="ob-foot"><button class="btn btn-primary chunky btn-block" id="go">Start</button></div></div>`;
   haptic([10, 60, 10, 60, 20]);
   // This one tap unlocks sound and the wake lock, then goes straight to the parent's home.
   $('#go').addEventListener('click', () => { startParent(); location.hash = '#parent'; }, { once: true });
 }
-function celebrate({ title, sub, code, setup }) {
+function celebrate({ title, sub, code, setup, cn }) {
   stopPreview(); OB.flow = '';
   const link = `${location.origin}/#setup/${code}`;
-  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(title)}</h1><p class="hint" style="margin:0">${esc(sub)}</p>
-   ${setup ? `<div class="big-code" aria-label="Family code ${code.split('').join(' ')}">${code}</div><div class="qr"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(link)}"></div><p class="hint" style="margin:0">On their phone, scan this or open Cognii and tap “Set up Mom or Dad’s screen”.</p>` : ''}
-   </div><div class="ob-foot"><a class="btn btn-primary chunky btn-block" href="#family" data-open-cam="1">${ic('camera')}Send your first memory</a>
-   ${setup ? `<a class="btn btn-link" href="#family">I’ll do this later</a>` : ''}</div></div>`;
-  confetti(); haptic([10, 60, 10, 60, 20]);
+  // A new family's parent screen is never set up yet, so that step leads and sending a memory waits as a quiet link.
+  app.innerHTML = setup ? `<div class="screen fade"><div class="celebrate">${kin('happy')}<h1>Almost there!</h1>
+   <div class="setup-card"><span class="pill p-warning">${ic('clock')}${esc(cn)}’s screen is not set up yet</span>
+    <h2>One more step: set up ${esc(cn)}’s screen</h2>
+    <ol><li>Open Cognii on ${esc(cn)}’s phone or tablet</li><li>Tap “Set up Mom or Dad’s screen”, then scan this or type the code</li></ol>
+    <div class="qr"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(link)}"></div>
+    <div class="big-code" aria-label="Family code ${code.split('').join(' ')}">${code}</div></div>
+   </div><div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-setup-link>${ic('share')}Send the setup link</button>
+   <a class="btn btn-link" href="#family">I’ll do this later</a></div></div>`
+  : `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(title)}</h1><p class="hint" style="margin:0">${esc(sub)}</p>
+   </div><div class="ob-foot"><a class="btn btn-primary chunky btn-block" href="#family" data-open-cam="1">${ic('camera')}Send your first memory</a></div></div>`;
+  if (!setup) confetti();
+  haptic([10, 60, 10, 60, 20]);
   const c = app.querySelector('[data-open-cam]'); if (c) c.addEventListener('click', () => { pendingCam = true; });
+  const sl = app.querySelector('[data-setup-link]');
+  if (sl) sl.addEventListener('click', async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: 'Set up Cognii', text: `Open this on ${cn}’s phone or tablet to set up their Cognii screen.`, url: link });
+      else { await navigator.clipboard.writeText(link); toast('Setup link copied'); }
+    } catch {}
+  });
 }
 let pendingCam = false;
 
 /* ---------- realtime ---------- */
 function connect(role) {
   if (socket) return;
+  if (CLOUDMODE) return pollFamily(role);
   socket = io({ transports: ['websocket', 'polling'] });
   socket.on('connect', () => { socket.emit('join', { code: ME.code, role }); offline(false); });
   // Family phones get a quiet banner; the parent's screen never shows connection problems, it just reconnects.
@@ -330,6 +365,28 @@ function connect(role) {
   socket.on('family', (f) => { F = f; onFamily(); });
   socket.on('event', (e) => onEvent(e));
   socket.on('gone', () => { toast('This family no longer exists on this server.', 'eye'); });
+}
+// Cloud live updates: ask the server once a second, and at once after every change. After 10 quiet minutes it
+// slows to every 5 s, and a hidden tab does not ask at all, so an idle screen stays inside the free hosting limits.
+function pollFamily(role) {
+  socket = { connected: false }; let seq = -1, rev = -1, on = null, fails = 0, busy = false, again = false, dead = false, t = 0, hot = Date.now();
+  const tick = async () => {
+    clearTimeout(t); if (dead) return; if (busy) { again = true; return; } busy = true;
+    try {
+      const ac = new AbortController(); const stop = setTimeout(() => ac.abort(), 8000); // a request that hangs must not freeze live updates
+      const r = await fetch(`/api/families/${ME.code}/poll?role=${role}&seq=${seq}`, { cache: 'no-store', signal: ac.signal }).finally(() => clearTimeout(stop));
+      if (r.status === 404) { dead = true; toast('This family no longer exists on this server.', 'eye'); return; }
+      if (!r.ok) throw new Error('poll');
+      const j = await r.json(); fails = 0; socket.connected = true; offline(false);
+      const first = seq < 0; seq = j.seq;
+      if (j.rev !== rev || j.family.parentOnline !== on) { rev = j.rev; on = j.family.parentOnline; F = j.family; onFamily(); hot = Date.now(); }
+      if (!first) j.events.forEach((e) => onEvent(e));
+    } catch { if (++fails > 2) { socket.connected = false; if (role === 'family') offline(true); } }
+    finally { busy = false; if (!dead && (again || !document.hidden)) t = setTimeout(tick, again ? 0 : Date.now() - hot < 600000 ? 1000 : 5000); again = false; }
+  };
+  kick = () => { hot = Date.now(); if (busy) again = true; else { clearTimeout(t); t = setTimeout(tick, 0); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  tick();
 }
 let offT = 0;
 function offline(on) {
@@ -556,7 +613,7 @@ async function openCamera(facing = 'environment') {
   // Attached before the camera starts, so a pick made while the permission prompt is open still works.
   const pick = async (e) => { const file = e.target.files[0]; if (!file) return;
     const isVideo = file.type.startsWith('video') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name || '');
-    if (file.size > 300 * 1024 * 1024) { const h = el.querySelector('#camHint'); if (h) h.textContent = 'That video is too big to send. Try one under a minute.'; return; }
+    if (file.size > (CLOUDMODE ? 50 : 300) * 1024 * 1024) { const h = el.querySelector('#camHint'); if (h) h.textContent = CLOUDMODE ? 'That video is too big to send. Try one under 20 seconds.' : 'That video is too big to send. Try one under a minute.'; return; }
     if (isVideo) return review(file, 'video');
     review(await shrinkPhoto(file), 'photo'); };
   el.querySelector('#lib').addEventListener('change', pick); el.querySelector('#nat').addEventListener('change', pick);
@@ -619,16 +676,20 @@ function sendMemory() {
   const blob = cam.blob, type = blob.type || (cam.kind === 'video' ? 'video/mp4' : 'image/jpeg');
   const fail = (msg) => { if (!cam) return; cam.sending = false; btn.disabled = false; btn.lastChild.textContent = 'Try again'; bar.hidden = true; toast(msg || 'Couldn’t send. Check the connection and try again.', 'eye'); haptic([30, 30, 30]); };
   // Network drops and server hiccups retry by themselves (3 tries); other errors stop and say why.
-  const attempt = (n) => {
+  let ready = null; // cloud: the file goes to storage once; retries only repeat the small request
+  const attempt = async (n) => {
+  const prog = (e) => { if (e.lengthComputable) bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; };
+  const retry = () => { if (n < 3 && cam) { btn.lastChild.textContent = 'Retrying…'; bar.firstChild.style.width = '0%'; setTimeout(() => attempt(n + 1), 1000 * n); return true; } return false; };
+  if (!ready) { try { ready = await mediaBody(blob, type, prog); } catch (e) { if (/^upload 4/.test(e.message)) return fail('That file is too big to send. Try a shorter one.'); if (!retry()) fail(); return; } }
+  if (!cam || cam.el !== el) return; // camera closed or retaken while the file was uploading: do not send it
   const xhr = new XMLHttpRequest();
   xhr.open('POST', `/api/families/${ME.code}/memories?memberId=${encodeURIComponent(ME.memberId)}&caption=${encodeURIComponent(cap)}`);
-  xhr.setRequestHeader('Content-Type', type);
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; };
-  const retry = () => { if (n < 3 && cam) { btn.lastChild.textContent = 'Retrying…'; bar.firstChild.style.width = '0%'; setTimeout(() => attempt(n + 1), 1000 * n); return true; } return false; };
+  xhr.setRequestHeader('Content-Type', ready.type);
+  if (!CLOUDMODE) xhr.upload.onprogress = prog;
   xhr.onload = () => {
     if (xhr.status >= 500 && retry()) return;
     if (xhr.status >= 300) { let m; try { m = JSON.parse(xhr.responseText).error; } catch {} return fail(m); }
-    closeCamera(); famTab = 'story'; haptic([10, 40, 10]);
+    kick(); if (cam && cam.el === el) closeCamera(); famTab = 'story'; haptic([10, 40, 10]);
     const burst = document.createElement('div'); burst.className = 'sent-burst';
     const streakNow = firstToday ? before + 1 : before;
     burst.innerHTML = `<div>${firstToday && streakNow > 1 ? `<span class="streak" style="height:56px;font-size:24px;padding:0 18px">${ic('flame')}${streakNow}</span><span>${streakNow}-day streak!</span>` : `${ic('check')}<span>Sent to ${esc(F.parent.callName)}</span>`}</div>`;
@@ -638,7 +699,7 @@ function sendMemory() {
     if (albumNo) setTimeout(() => toast(`Album ${albumNo} is ready: your last ${ALBUM} moments`, 'image', { label: 'Open', fn: () => openAlbum(albumNo) }), 2300);
   };
   xhr.onerror = () => { if (!retry()) fail(); };
-  xhr.send(blob);
+  xhr.send(ready.body);
   };
   attempt(1);
 }
@@ -663,7 +724,7 @@ const REL = { Daughter: 'Your daughter', Son: 'Your son', Grandchild: 'Your gran
 const keyBtn = (word, attrs = '', glyph = mark(BRAND.ivory, BRAND.ivory)) => `<div class="key-wrap"><button class="key" ${attrs} aria-label="${esc(word)}"><span class="face">${glyph}</span></button><p class="key-word" aria-hidden="true">${esc(word)}</p></div>`;
 const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="#FBF6EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sentence = (m) => { const b = memberById(m.from); const r = REL[b.relation]; return `${r ? r + ' ' : ''}${b.name} sent you ${m.kind === 'video' ? 'a video' : 'a photo'}`; };
-const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || m.status === 'watching') && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
+const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || (m.status === 'watching' && !(PS.finished && PS.finished.has(m.id)))) && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
 // When nothing is new: one still photo the family already shared, the same for a whole hour. No slideshow, no motion.
 const homePhoto = () => { const ps = F.memories.filter((x) => x.kind === 'photo' && !x.hidden && (x.status === 'reacted' || x.status === 'seen')).sort((a, b) => a.sentAt - b.sentAt);
   return ps.length ? ps[Math.floor(Date.now() / 3600000) % ps.length] : null; };
@@ -715,7 +776,7 @@ function renderParent(arrive) {
 async function watch(mid) {
   if (PS.state !== 'home') return; PS.state = 'starting'; PS.mid = mid; haptic(10); tapSound();
   const m = F.memories.find((x) => x.id === mid); const by = memberById(m.from);
-  postJSON(`/api/families/${ME.code}/memories/${mid}/status`, { status: 'watching' }).catch(() => {});
+  const told = postJSON(`/api/families/${ME.code}/memories/${mid}/status`, { status: 'watching' }).catch(() => null);
   const rel = (REL[by.relation] || '').toLowerCase();
   // Draw the view inside the tap, with the memory hidden until the camera is rolling, so the first look is captured.
   app.innerHTML = `<div class="sn"><div class="sn-view"><div class="stage pending">
@@ -725,6 +786,8 @@ async function watch(mid) {
   // iPhone only allows a video to play with sound if play() starts inside the tap: start it now, pause until the camera is ready.
   if (v) { v.muted = false; const p = v.play(); if (p) p.then(() => { if (PS.state === 'starting') v.pause(); }).catch(() => {}); }
   let capturing = false;
+  // Cloud: news of "pause recording" can be a second late here, so take the server's word before the camera starts.
+  if (CLOUDMODE) { const r = await told; if (r && typeof r.paused === 'boolean') F.paused = r.paused; }
   if (!F.paused) {
     try { PS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 } }, audio: true });
       const mime = pickMime(true); PS.chunks = []; PS.rec = new MediaRecorder(PS.stream, mime ? { mimeType: mime } : undefined);
@@ -748,12 +811,13 @@ async function watch(mid) {
 }
 // Uploads a blob, retrying network errors and server hiccups with backoff (1, 2, 4, 8 s).
 async function uploadRetry(url, blob, tries = 5) {
-  let lastErr = 'Couldn’t send. Check the connection and try again.';
+  let lastErr = 'Couldn’t send. Check the connection and try again.'; let p = null;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+      p = p || await mediaBody(blob);
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': p.type }, body: p.body });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) return j;
+      if (r.ok) { kick(); return j; }
       lastErr = j.error || lastErr;
       if (r.status < 500 && r.status !== 408 && r.status !== 429) break;
     } catch {}
@@ -764,6 +828,7 @@ async function uploadRetry(url, blob, tries = 5) {
 async function finishWatch() {
   if (PS.state !== 'playing') return; PS.state = 'ending'; clearTimers();
   const m = F.memories.find((x) => x.id === PS.mid); const by = memberById(m.from);
+  (PS.finished = PS.finished || new Set()).add(m.id); // its clip may still be uploading: never offer it again as new
   const v = $('#mv'); if (v) v.pause();
   let captured = false;
   if (PS.rec) {
@@ -779,8 +844,8 @@ async function finishWatch() {
   PS.state = 'done';
   const home = () => { if (PS.state !== 'done') return; PS.state = 'home'; renderParent(); };
   if (!captured) { home(); return; }
-  app.innerHTML = `<div class="sn" data-home style="cursor:pointer">${dayLine()}<div class="sn-mid"><div class="key-wrap"><div class="key static"><span class="face">${tick}</span></div><p class="key-word">${esc(by.name)}</p></div></div></div>`;
-  app.querySelector('[data-home]').addEventListener('click', home);
+  // Shared: a flat tick and who it went to. Nothing to tap; home comes back by itself.
+  app.innerHTML = `<div class="sn">${dayLine()}<div class="sn-mid"><div class="key static shared-mark">${tick}</div><p class="sn-say">Shared with <span class="key-word">${esc(by.name)}</span></p></div></div>`;
   PS.timers.push(setTimeout(home, 3000));
 }
 
