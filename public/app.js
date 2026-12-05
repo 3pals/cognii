@@ -1,0 +1,683 @@
+/* Cognii client: onboarding (Duolingo-style), family app (camera + storyline), parent screen (calm, one button). */
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app'), live = $('#live');
+const P = {
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>', camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  check:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>', image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  flip:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/>', heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  story:'<path d="M12 3v6"/><circle cx="12" cy="12" r="3"/><path d="M12 15v6"/>', square:'<rect x="5" y="5" width="14" height="14" rx="2"/>', pause:'<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  tablet:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/>', spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>', send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const store = { get() { try { return JSON.parse(localStorage.getItem('cognii') || '{}'); } catch { return {}; } }, set(o) { try { localStorage.setItem('cognii', JSON.stringify(o)); } catch {} } };
+let ME = store.get();
+let F = null, socket = null;
+const haptic = (p = 10) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+const say = (m) => { live.textContent = ''; setTimeout(() => (live.textContent = m), 60); };
+const api = async (url, opts = {}) => {
+  const r = await fetch(url, opts); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Check the connection and try again.');
+  return j;
+};
+const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const fmtT = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const dayLabel = (t) => { const d = new Date(t), n = new Date(); const y = new Date(); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === n.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+const len = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const partOfDay = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
+const pickMime = (video = true) => { const c = video ? ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : [];
+  return (window.MediaRecorder && c.find((m) => MediaRecorder.isTypeSupported(m))) || ''; };
+
+/* ---------- Kin, the mascot (original character: a little orb with a face) ---------- */
+let kinN = 0;
+function kin(mood = 'happy', cls = '') {
+  const id = 'kg' + (kinN++);
+  const mouth = mood === 'cheer' ? '<path d="M44 70 Q60 92 76 70 Z" fill="#1C2024"/><path d="M52 80 Q60 86 68 80" fill="#F07A8C"/>'
+    : mood === 'wow' ? '<ellipse cx="60" cy="76" rx="7" ry="8" fill="#1C2024"/>' : '<path d="M46 72 Q60 84 74 72" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  const eyes = mood === 'cheer' ? '<path d="M38 54 Q45 46 52 54M68 54 Q75 46 82 54" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    : '<g class="eye"><ellipse cx="45" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="46" cy="56" r="5" fill="#1C2024"/></g><g class="eye"><ellipse cx="75" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="76" cy="56" r="5" fill="#1C2024"/></g>';
+  return `<svg class="kin ${cls}" viewBox="0 0 120 124" aria-hidden="true"><defs><radialGradient id="${id}" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#8FBCF6"/><stop offset="1" stop-color="#0A63D6"/></radialGradient></defs>
+  <ellipse cx="60" cy="116" rx="30" ry="5" fill="rgba(0,0,0,.12)"/><circle cx="60" cy="62" r="48" fill="url(#${id})"/><ellipse cx="42" cy="34" rx="12" ry="7" fill="rgba(255,255,255,.4)" transform="rotate(-25 42 34)"/>
+  <circle cx="34" cy="72" r="6" fill="#F7A1B5" opacity=".7"/><circle cx="86" cy="72" r="6" fill="#F7A1B5" opacity=".7"/>${eyes}${mouth}</svg>`;
+}
+function confetti(n = 80) {
+  const c = document.createElement('div'); c.className = 'confetti';
+  const cols = ['#0A63D6', '#F5B70A', '#1E9A9A', '#8A5CD6', '#E07B24', '#2DB55D'];
+  c.innerHTML = Array.from({ length: n }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.random() * cols.length | 0]};--dx:${(Math.random() - .5) * 200}px;--r:${Math.random() * 720}deg;animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * .4}s"></i>`).join('');
+  document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+}
+function toast(msg, icon = 'check', action) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `${ic(icon)}<span>${esc(msg)}</span>${action ? `<button class="btn btn-link" style="height:32px">${esc(action.label)}</button>` : ''}`;
+  if (action) t.querySelector('button').onclick = () => { t.remove(); action.fn(); };
+  document.body.appendChild(t); say(msg); setTimeout(() => t.remove(), 5000);
+}
+
+/* ---------- router ---------- */
+// The parent's screen is always light (ICP study: no dark mode) and turns warmer in the evening.
+function parentMode(on) {
+  const r = document.documentElement;
+  if (on) { r.dataset.mode = 'parent'; r.classList.toggle('eve', partOfDay() === 'evening'); }
+  else { delete r.dataset.mode; r.classList.remove('eve'); }
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { if (on) { m.dataset.c = m.dataset.c || m.content; m.content = getComputedStyle(r).getPropertyValue('--sn-bg').trim() || '#FBF6EE'; } else if (m.dataset.c) m.content = m.dataset.c; });
+}
+function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  parentMode(h.startsWith('parent') && ME.role === 'parent');
+  const [name, arg] = h.split('/');
+  if (name === 'start') return startOnboarding('family');
+  if (name === 'join') return startOnboarding('join', arg);
+  if (name === 'setup') return startOnboarding('parent', arg);
+  if (name === 'family' && ME.role === 'family') return familyApp();
+  if (name === 'parent' && ME.role === 'parent') return parentApp();
+  if (ME.role === 'family' && ME.code) { location.replace('#family'); return familyApp(); }
+  if (ME.role === 'parent' && ME.code) { location.replace('#parent'); return parentApp(); }
+  welcome();
+}
+window.addEventListener('hashchange', route);
+
+function welcome() {
+  stopAll();
+  app.innerHTML = `<div class="screen fade"><div class="welcome">${kin('happy', 'kin-lg')}
+   <h1>Cognii</h1><p>Share a moment with someone you love. See how it made them feel.</p></div>
+   <div class="ob-foot">
+    <a class="btn btn-primary chunky btn-block" href="#start">Get started</a>
+    <a class="btn btn-secondary chunky btn-block" href="#join">I have a family code</a>
+    <a class="btn btn-link" href="#setup">${ic('tablet')}Set up Mom or Dad’s screen</a>
+   </div></div>`;
+}
+
+/* ---------- onboarding engine ---------- */
+const OB = { flow: '', i: 0, d: {}, steps: [], dir: 1 };
+const callName = () => OB.d.callName || 'them';
+const FLOWS = {
+  family: () => [
+    { say: 'Hi, I’m Kin! I help families share everyday moments with someone they love, and see how it made them feel.', hero: true, cta: 'Let’s go' },
+    { say: 'First things first.', q: 'What’s your first name?', input: 'name', ph: 'e.g. Maya' },
+    { say: () => `Nice to meet you, ${OB.d.name}!`, q: 'Who is this for?', tiles: 'callName', opts: [['Mom', 'heart'], ['Dad', 'heart'], ['Grandma', 'heart'], ['Grandpa', 'heart'], ['Someone else', 'users']], other: 'What do you call them?' },
+    { say: () => `${callName()} is lucky to have you.`, q: () => `And you are ${callName()}’s…`, tiles: 'relation', opts: [['Daughter'], ['Son'], ['Grandchild'], ['Partner'], ['Other family']], two: true },
+    { q: () => `What’s ${callName()}’s first name?`, hint: 'So their screen can greet them by name.', input: 'parentName', ph: 'e.g. Roberto' },
+    { q: () => `How is ${callName()}’s memory these days?`, tiles: 'memory', opts: [['Sharp, just far away', 'heart', 'Lives far from family'], ['Forgets some things', 'clock', 'Names and dates slip sometimes'], ['Living with dementia', 'spark', 'Needs things simple']],
+      reply: (v) => v === 'Living with dementia' ? 'Thank you for telling me. Their screen will be very simple: one big button, nothing to read.' : v === 'Forgets some things' ? 'Got it. Big text, one button, and your face on every memory.' : 'Lovely. They’ll see who sent it and can watch again anytime.' },
+    { q: () => `What does ${callName()} love?`, hint: 'Pick a few. I’ll suggest small moments to share.', chips: 'loves', opts: ['Music', 'Grandkids', 'Old photos', 'Cooking', 'Faith', 'Garden', 'Sports', 'Pets', 'Travel', 'Dancing'] },
+    { say: () => `${callName()} will see your face whenever you send something. Faces are easier to recognise than names.`, q: 'Take a selfie', selfie: true },
+    { say: 'Small moments count. A photo of your lunch can make their day.', q: 'How often can you share?', tiles: 'goal', opts: [['Every day', 'flame', 'Build a daily streak'], ['A few times a week', 'heart', 'Steady and easy'], ['Once a week', 'clock', 'A weekly hello']] },
+    { q: () => `Before ${callName()}’s camera turns on`, consent: true, cta: 'I agree', submit: createFamily },
+  ],
+  join: (code) => [
+    { say: 'Welcome! Let’s find your family.', q: 'Enter your family code', code: true, preset: code, submit: findFamily },
+    { say: () => `Found it! This is the family for ${OB.d.family.parent.callName}.`, q: 'What’s your first name?', input: 'name', ph: 'e.g. Leo' },
+    { q: () => `How are you related to ${OB.d.family.parent.callName}?`, tiles: 'relation', opts: [['Daughter'], ['Son'], ['Grandchild'], ['Partner'], ['Other family']], two: true },
+    { say: () => `${OB.d.family.parent.callName} will see your face whenever you send something.`, q: 'Take a selfie', selfie: true, submit: joinFamily },
+  ],
+  parent: (code) => [
+    { say: 'Let’s set up the screen your loved one will use. Do this on their phone or tablet, together.', q: 'Enter the family code', code: true, preset: code, submit: findFamily },
+    { say: () => `Found ${OB.d.family.parent.name}’s family.`, q: () => `Is this ${OB.d.family.parent.name}’s phone or tablet?`, tiles: 'confirm', opts: [['Yes, this is their screen', 'tablet'], ['No, go back', 'left']] },
+    { say: () => `Cognii records only while ${OB.d.family.parent.callName} watches something from family. You only need to allow this once.`, q: 'Allow the camera', allowCam: true },
+    { say: 'Almost there! A few tips so it’s always ready.', q: 'Keep it ready', tips: true, cta: 'Done' , submit: finishParent },
+  ],
+};
+function startOnboarding(flow, arg) {
+  stopAll();
+  if (OB.flow !== flow) { OB.flow = flow; OB.i = 0; OB.d = {}; OB.pct = null; OB.last = null; }
+  OB.steps = FLOWS[flow](arg ? arg.toUpperCase() : '');
+  renderStep();
+}
+const val = (x) => (typeof x === 'function' ? x() : x);
+function stepValid(s) {
+  const d = OB.d;
+  if (s.input) return (d[s.input] || '').trim().length > 0;
+  if (s.tiles) return !!d[s.tiles] && !(s.other && d[s.tiles] === 'Someone else' && !(d.otherName || '').trim());
+  if (s.chips) return (d[s.chips] || []).length > 0;
+  if (s.selfie) return !!d.selfie;
+  if (s.consent) return !!d.consent;
+  if (s.code) return (d.code || '').length === 6;
+  if (s.allowCam) return !!d.camOK;
+  return true;
+}
+function renderStep() {
+  const s = OB.steps[OB.i], d = OB.d, total = OB.steps.length;
+  if (!d.code && s.preset) d.code = s.preset;
+  const pct = Math.round(((OB.i + (s.hero ? 0.3 : 1)) / (total + 1)) * 100);
+  let body = '';
+  if (s.hero) body = `<div class="celebrate" style="flex:0;padding:12px 0">${kin('happy', 'kin-lg')}</div>`;
+  if (s.input) body = `<input class="field-big" id="obIn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(s.ph || '')}" value="${esc(d[s.input] || '')}" maxlength="40">`;
+  if (s.tiles) body = `<div class="tiles ${s.two ? 'two' : ''}" role="radiogroup">${s.opts.map(([l, i, sub]) => `<button class="tile" role="radio" data-tile="${esc(l)}" aria-checked="${d[s.tiles] === l}">${i ? `<span class="em">${ic(i)}</span>` : ''}<span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>
+    ${s.other && d[s.tiles] === 'Someone else' ? `<input class="field-big" id="obOther" placeholder="${esc(s.other)}" value="${esc(d.otherName || '')}" maxlength="30">` : ''}`;
+  if (s.chips) body = `<div class="chips">${s.opts.map((o) => `<button class="chip" data-chip="${esc(o)}" aria-pressed="${(d[s.chips] || []).includes(o)}">${esc(o)}</button>`).join('')}</div>`;
+  if (s.selfie) body = `<div class="selfie" id="selfie">${d.selfieUrl ? `<img src="${d.selfieUrl}" alt="Your selfie">` : `<video id="sv" playsinline muted autoplay></video>`}</div>
+    <div style="display:flex;justify-content:center">${d.selfieUrl ? `<button class="btn btn-link" data-act="retake">${ic('flip')}Retake</button>` : `<button class="btn btn-secondary chunky" data-act="snap" style="min-width:200px">${ic('camera')}Take photo</button>`}</div><p class="err" id="obErr" hidden></p>`;
+  if (s.consent) body = `<ul class="consent-list">
+    <li>${ic('camera')}<span>Records only while ${esc(callName())} watches something you sent</span></li>
+    <li>${ic('eye')}<span>A red “Recording” label is always on their screen</span></li>
+    <li>${ic('lock')}<span>Clips go only to your family. Never public.</span></li>
+    <li>${ic('pause')}<span>You can pause recording or delete any clip</span></li></ul>
+    <label class="check-row"><input type="checkbox" id="obConsent" ${d.consent ? 'checked' : ''}><span>${esc(d.parentName || callName())} agreed, or I make decisions on their behalf</span></label>`;
+  if (s.code) body = `<div class="code-boxes">${[0, 1, 2, 3, 4, 5].map((i) => `<input inputmode="text" autocapitalize="characters" maxlength="1" aria-label="Letter ${i + 1}" data-ci="${i}" value="${esc((d.code || s.preset || '')[i] || '')}">`).join('')}</div><p class="err" id="obErr" hidden></p>`;
+  if (s.allowCam) body = `<div class="selfie" id="selfie">${d.camOK ? '<video id="sv" playsinline muted autoplay></video>' : `<div style="display:grid;place-items:center;height:100%;color:var(--text-2)">${ic('camera')}</div>`}</div>
+    <div style="display:flex;justify-content:center">${d.camOK ? `<span class="pill p-success">${ic('check')}Camera ready</span>` : `<button class="btn btn-primary chunky" data-act="allow" style="min-width:220px">${ic('camera')}Allow camera</button>`}</div><p class="err" id="obErr" hidden></p>`;
+  if (s.tips) body = `<ul class="consent-list">
+    <li>${ic('home')}<span><b>Add to Home Screen.</b> iPhone: Share, then Add to Home Screen. Android: menu, then Install app.</span></li>
+    <li>${ic('tablet')}<span><b>Plug it in</b> and stand it where they sit most.</span></li>
+    <li>${ic('heart')}<span><b>Turn the volume up</b> so videos from family can be heard.</span></li></ul>`;
+  const sayText = s.replyText || val(s.say);
+  // Same step redrawn (selfie taken, retake): no slide-in. New step: slide, and the bar springs from where it was.
+  const same = OB.last === OB.flow + OB.i; OB.last = OB.flow + OB.i;
+  const from = OB.pct == null ? pct : OB.pct; OB.pct = pct;
+  app.innerHTML = `<div class="screen ${same ? 'still' : OB.dir < 0 ? 'back' : ''}">
+   <div class="ob-top"><button class="btn-icon btn" data-act="back" aria-label="${OB.i ? 'Back' : 'Close'}">${ic(OB.i ? 'left' : 'x')}</button><div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress"><i style="width:${from}%"></i></div></div>
+   <div class="ob-body">
+    ${sayText && !s.hero ? `<div class="kin-row">${kin(s.replyText ? 'wow' : 'happy', s.replyText ? 'hop' : '')}<div class="bubble">${esc(sayText)}</div></div>` : ''}
+    ${s.hero ? `<div class="bubble" style="align-self:stretch">${esc(sayText)}</div>` : ''}
+    ${val(s.q) ? `<h1 class="q">${esc(val(s.q))}</h1>` : ''}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ''}
+    ${body}
+   </div>
+   <div class="ob-foot"><button class="btn btn-primary chunky btn-block" data-act="next" ${stepValid(s) ? '' : 'disabled'}>${esc(s.cta || 'Continue')}</button>
+   ${s.selfie && !d.selfieUrl ? '<button class="btn btn-link" data-act="skip">Skip for now</button>' : ''}</div></div>`;
+  OB.dir = 1;
+  if (from !== pct) { const bar = app.querySelector('.prog i'); void bar.offsetWidth; bar.style.width = pct + '%'; }
+  const inp = $('#obIn') || $('#obOther'); if (inp) setTimeout(() => inp.focus(), 350);
+  if (s.code) { const first = [...app.querySelectorAll('[data-ci]')].find((x) => !x.value); setTimeout(() => (first || app.querySelector('[data-ci="5"]')).focus(), 350); }
+  if ((s.selfie && !d.selfieUrl) || (s.allowCam && d.camOK)) startPreview();
+}
+// Kin hops when you answer; with a reply, it says it in the bubble with a "wow" face.
+function kinReact(text) {
+  let row = app.querySelector('.kin-row');
+  if (text) {
+    const html = `${kin('wow', 'hop')}<div class="bubble">${esc(text)}</div>`;
+    if (row) row.innerHTML = html;
+    else { app.querySelector('.ob-body').insertAdjacentHTML('afterbegin', `<div class="kin-row">${html}</div>`); }
+    say(text); return;
+  }
+  const k = row && row.querySelector('.kin'); if (!k) return;
+  k.classList.remove('hop'); void k.getBoundingClientRect(); k.classList.add('hop');
+}
+function refreshNext() { const b = app.querySelector('[data-act=next]'); if (b) b.disabled = !stepValid(OB.steps[OB.i]); }
+let preview = null;
+async function startPreview() {
+  stopPreview();
+  try { preview = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 } }, audio: false });
+    const v = $('#sv'); if (v) { v.srcObject = preview; v.play().catch(() => {}); } }
+  catch (e) { const er = $('#obErr'); if (er) { er.hidden = false; er.textContent = camHelp(e); } }
+}
+function stopPreview() { if (preview) { preview.getTracks().forEach((t) => t.stop()); preview = null; } }
+function camHelp(e) {
+  if (!window.isSecureContext) return 'The camera needs a secure (https) link. Open Cognii from the https link.';
+  if (e && e.name === 'NotAllowedError') return 'Camera is blocked. iPhone: Settings, Safari, Camera, Allow. Android: tap the lock by the address, then Camera, Allow.';
+  return 'Couldn’t open the camera. Close other apps using it and try again.';
+}
+app.addEventListener('click', async (e) => {
+  if (!app.querySelector('.ob-top') && !app.querySelector('.welcome')) return;
+  const t = e.target.closest('[data-act],[data-tile],[data-chip]'); if (!t) return;
+  const s = OB.steps[OB.i], d = OB.d;
+  if (t.dataset.tile) {
+    haptic(8); d[s.tiles] = t.dataset.tile;
+    if (s.tiles === 'callName' && t.dataset.tile !== 'Someone else') d.otherName = '';
+    if (s.tiles === 'confirm' && t.dataset.tile.startsWith('No')) { OB.flow = ''; location.hash = ''; return; }
+    if (s.reply) { s.replyText = s.reply(t.dataset.tile); }
+    // "Someone else" needs the extra name field, so redraw; otherwise update in place so the screen doesn't slide again.
+    if (s.other) { renderStep(); return; }
+    app.querySelectorAll('[data-tile]').forEach((x) => x.setAttribute('aria-checked', x === t));
+    kinReact(s.replyText); refreshNext(); return;
+  }
+  if (t.dataset.chip) { haptic(8); const a = new Set(d[s.chips] || []); a.has(t.dataset.chip) ? a.delete(t.dataset.chip) : a.add(t.dataset.chip); d[s.chips] = [...a];
+    t.setAttribute('aria-pressed', a.has(t.dataset.chip)); if (a.has(t.dataset.chip)) kinReact(); refreshNext(); return; }
+  const act = t.dataset.act;
+  if (act === 'back') { stopPreview(); if (OB.i === 0) { OB.flow = ''; location.hash = ''; welcome(); return; } OB.i--; OB.dir = -1; renderStep(); return; }
+  if (act === 'snap') { const v = $('#sv'); if (!v || !v.videoWidth) return; const c = document.createElement('canvas'); const sz = Math.min(v.videoWidth, v.videoHeight);
+    c.width = c.height = 480; const x = c.getContext('2d'); x.translate(480, 0); x.scale(-1, 1); x.drawImage(v, (v.videoWidth - sz) / 2, (v.videoHeight - sz) / 2, sz, sz, 0, 0, 480, 480);
+    c.toBlob((b) => { d.selfie = b; d.selfieUrl = URL.createObjectURL(b); stopPreview(); haptic([10, 40, 10]); s.replyText = 'Looking great!'; renderStep(); }, 'image/jpeg', .88); return; }
+  if (act === 'retake') { d.selfie = null; d.selfieUrl = null; s.replyText = ''; renderStep(); return; }
+  if (act === 'skip') { stopPreview(); try { return s.submit ? await s.submit() : advance(); } catch (err) { toast(err.message, 'eye'); return; } }
+  if (act === 'allow') { try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true }); st.getTracks().forEach((x) => x.stop()); d.camOK = true; haptic([10, 40, 10]); s.replyText = 'Looking good! The camera is ready.'; renderStep(); setTimeout(stopPreview, 4000); }
+    catch (err) { const er = $('#obErr'); er.hidden = false; er.textContent = camHelp(err); } return; }
+  if (act === 'next') {
+    t.disabled = true;
+    try { if (s.submit) await s.submit(); else advance(); }
+    catch (err) { t.disabled = false; const er = $('#obErr'); if (er) { er.hidden = false; er.textContent = err.message; } else toast(err.message, 'eye'); haptic([30, 30, 30]); }
+  }
+});
+app.addEventListener('input', (e) => {
+  if (!app.querySelector('.ob-top')) return;
+  const s = OB.steps[OB.i], d = OB.d, t = e.target;
+  if (t.id === 'obIn') d[s.input] = t.value;
+  if (t.id === 'obOther') d.otherName = t.value;
+  if (t.id === 'obConsent') d.consent = t.checked;
+  if (t.dataset.ci != null) {
+    const v = t.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); t.value = v.slice(-1);
+    const boxes = [...app.querySelectorAll('[data-ci]')];
+    if (v.length > 1) { const all = v.slice(0, 6).split(''); boxes.forEach((b, i) => (b.value = all[i] || b.value)); }
+    else if (v && +t.dataset.ci < 5) boxes[+t.dataset.ci + 1].focus();
+    d.code = boxes.map((b) => b.value).join('');
+  }
+  refreshNext();
+});
+app.addEventListener('change', (e) => { if (e.target.id === 'obConsent') { OB.d.consent = e.target.checked; refreshNext(); } });
+app.addEventListener('keydown', (e) => {
+  if (e.target.dataset && e.target.dataset.ci != null && e.key === 'Backspace' && !e.target.value && +e.target.dataset.ci > 0) app.querySelector(`[data-ci="${+e.target.dataset.ci - 1}"]`).focus();
+  if (e.key === 'Enter' && app.querySelector('.ob-top')) { const b = app.querySelector('[data-act=next]'); if (b && !b.disabled) b.click(); }
+});
+function advance() { haptic(10); stopPreview(); OB.i++; renderStep(); }
+async function findFamily() {
+  try { OB.d.family = await api(`/api/families/${OB.d.code}`); advance(); }
+  catch (err) { const er = $('#obErr'); er.hidden = false; er.textContent = err.message; er.style.animation = 'none'; void er.offsetWidth; er.style.animation = ''; haptic([30, 30, 30]); app.querySelector('[data-act=next]').disabled = false; }
+}
+async function uploadAvatar(code, memberId) {
+  if (!OB.d.selfie) return;
+  try { await fetch(`/api/families/${code}/members/${memberId}/avatar`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: OB.d.selfie }); } catch {}
+}
+async function createFamily() {
+  const d = OB.d; const cn = d.callName === 'Someone else' ? (d.otherName || 'them') : d.callName;
+  const r = await postJSON('/api/families', { memberName: d.name, relation: d.relation, parentName: d.parentName, callName: cn, memory: d.memory, loves: d.loves, goal: d.goal, consent: d.consent, onBehalf: true });
+  await uploadAvatar(r.code, r.memberId);
+  ME = { code: r.code, memberId: r.memberId, role: 'family' }; store.set(ME);
+  celebrate({ title: 'Your family is ready!', sub: `Next, set up ${cn}’s phone or tablet with this code.`, code: r.code, setup: true });
+}
+async function joinFamily() {
+  const r = await postJSON(`/api/families/${OB.d.code}/members`, { name: OB.d.name, relation: OB.d.relation });
+  await uploadAvatar(OB.d.code, r.memberId);
+  ME = { code: OB.d.code, memberId: r.memberId, role: 'family' }; store.set(ME);
+  celebrate({ title: 'You’re in!', sub: `Send ${r.family.parent.callName} something small today. They’ll love it.` });
+}
+async function finishParent() {
+  ME = { code: OB.d.code, role: 'parent' }; store.set(ME);
+  stopPreview(); OB.flow = '';
+  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(OB.d.family.parent.callName)}’s screen is ready</h1>
+   <p class="hint" style="margin:0">When family sends something, it lights up here.</p></div>
+   <div class="ob-foot"><button class="btn btn-primary chunky btn-block" id="go">Start</button></div></div>`;
+  haptic([10, 60, 10, 60, 20]);
+  // This one tap unlocks sound and the wake lock, then goes straight to the parent's home.
+  $('#go').addEventListener('click', () => { startParent(); location.hash = '#parent'; }, { once: true });
+}
+function celebrate({ title, sub, code, setup }) {
+  stopPreview(); OB.flow = '';
+  const link = `${location.origin}/#setup/${code}`;
+  app.innerHTML = `<div class="screen fade"><div class="celebrate">${kin('cheer', 'kin-lg')}<h1>${esc(title)}</h1><p class="hint" style="margin:0">${esc(sub)}</p>
+   ${setup ? `<div class="big-code" aria-label="Family code ${code.split('').join(' ')}">${code}</div><div class="qr"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(link)}"></div><p class="hint" style="margin:0">On their phone, scan this or open Cognii and tap “Set up Mom or Dad’s screen”.</p>` : ''}
+   </div><div class="ob-foot"><a class="btn btn-primary chunky btn-block" href="#family" data-open-cam="1">${ic('camera')}Send your first memory</a>
+   ${setup ? `<a class="btn btn-link" href="#family">I’ll do this later</a>` : ''}</div></div>`;
+  confetti(); haptic([10, 60, 10, 60, 20]);
+  const c = app.querySelector('[data-open-cam]'); if (c) c.addEventListener('click', () => { pendingCam = true; });
+}
+let pendingCam = false;
+
+/* ---------- realtime ---------- */
+function connect(role) {
+  if (socket) return;
+  socket = io({ transports: ['websocket', 'polling'] });
+  socket.on('connect', () => { socket.emit('join', { code: ME.code, role }); offline(false); });
+  // Family phones get a quiet banner; the parent's screen never shows connection problems, it just reconnects.
+  socket.on('disconnect', () => { if (role === 'family') offline(true); });
+  socket.on('family', (f) => { F = f; onFamily(); });
+  socket.on('event', (e) => onEvent(e));
+  socket.on('gone', () => { toast('This family no longer exists on this server.', 'eye'); });
+}
+let offT = 0;
+function offline(on) {
+  clearTimeout(offT); const cur = $('.offline');
+  if (!on) { if (cur) cur.remove(); return; }
+  // Wait 1.5 s so a quick reconnect doesn't flash a banner.
+  offT = setTimeout(() => { if ($('.offline') || ME.role !== 'family') return;
+    const b = document.createElement('div'); b.className = 'offline'; b.setAttribute('role', 'status');
+    b.innerHTML = `${ic('clock')}<span>Offline. Reconnecting…</span>`; document.body.appendChild(b); }, 1500);
+}
+window.addEventListener('offline', () => offline(true));
+window.addEventListener('online', () => { if (socket && socket.connected) offline(false); });
+function stopAll() { stopPreview(); closeCamera(); }
+let onFamily = () => {}, onEvent = () => {};
+const memberById = (id) => (F && F.members.find((m) => m.id === id)) || { name: 'Family', relation: '' };
+const reactionsFor = (mid) => F.reactions.filter((r) => r.memoryId === mid).sort((a, b) => b.at - a.at);
+
+/* ---------- family app ---------- */
+const PROMPTS = { Music: 'Play a song you both love', Grandkids: 'A quick hello from the kids', 'Old photos': 'Snap an old photo from the album', Cooking: 'Show what’s cooking tonight', Faith: 'A photo from church or a prayer',
+  Garden: 'What’s blooming outside', Sports: 'The game you’re watching', Pets: 'Say hi from the pet', Travel: 'Where you are right now', Dancing: 'A little dance for them' };
+const STAT = { sending: ['neutral', 'upload', 'Sending'], unseen: ['warning', 'clock', 'Not seen yet'], watching: ['info', 'play', 'Watching now'], reacted: ['success', 'check', 'Reacted'], seen: ['info', 'eye', 'Seen · camera off'] };
+const pill = (k) => { const [c, i, w] = STAT[k] || STAT.unseen; return `<span class="pill p-${c} ${k === 'watching' ? 'p-live' : ''}">${ic(i)}${w}</span>`; };
+const mediaTag = (m, cls = '') => m.kind === 'video' ? `<video class="${cls}" src="${m.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img class="${cls}" src="${m.url}" alt="" loading="lazy">`;
+const av = (m) => m.avatar ? `<span class="avatar"><img src="${m.avatar}" alt=""></span>` : `<span class="avatar" aria-hidden="true">${esc((m.name || '?')[0])}</span>`;
+let famTab = 'story', seenRows = new Set();
+async function familyApp() {
+  stopPreview(); connect('family');
+  if (!F) { try { F = await api(`/api/families/${ME.code}`); } catch (e) { app.innerHTML = `<div class="screen"><div class="welcome">${kin('wow', 'kin-lg')}<h1>Can’t reach your family</h1><p>${esc(e.message)}</p></div><div class="ob-foot"><button class="btn btn-primary chunky" onclick="location.reload()">Try again</button></div></div>`; return; } }
+  onFamily = () => { if (location.hash.startsWith('#family')) renderFamily(); };
+  onEvent = (e) => {
+    const cn = F.parent.callName;
+    if (e.type === 'memory:watching') { toast(`${cn} is watching now`, 'play'); haptic(20); }
+    if (e.type === 'reaction:new') { haptic([20, 60, 20]); confetti(40); toast(`${cn} reacted to your memory`, 'heart', { label: 'Watch', fn: () => openReaction(e.reactionId) }); }
+    if (e.type === 'parent:online') toast(`${cn}’s screen is on`, 'tablet');
+    if (e.type === 'member:new') toast(`${e.name} joined the family`, 'users');
+  };
+  renderFamily();
+  if (pendingCam) { pendingCam = false; openCamera(); }
+}
+function renderFamily() {
+  const f = F, cn = f.parent.callName;
+  const nav = `<nav class="tabs" aria-label="Cognii"><div>
+    <button data-tab="story" ${famTab === 'story' ? 'aria-current="page"' : ''}>${ic('story')}Storyline</button>
+    <button class="cam-tab" data-cam aria-label="Take a photo or video for ${esc(cn)}">${ic('camera')}</button>
+    <button data-tab="people" ${famTab === 'people' ? 'aria-current="page"' : ''}>${ic('users')}Family</button></div></nav>`;
+  app.innerHTML = `<div class="fam">${famTab === 'story' ? storyline(f) : people(f)}</div>${nav}`;
+  app.querySelectorAll('.tl-item[data-id]').forEach((el) => seenRows.add(el.dataset.id));
+}
+function storyline(f) {
+  const cn = f.parent.callName; const st = f.streak;
+  const last = f.reactions.slice().sort((a, b) => b.at - a.at)[0]; const lm = last && f.memories.find((m) => m.id === last.memoryId);
+  const mine = (f.members.find((m) => m.id === ME.memberId) || {});
+  const loves = f.parent.loves || []; const idea = PROMPTS[loves[(new Date().getDate()) % (loves.length || 1)]] || 'Your view right now';
+  const mems = f.memories.slice().sort((a, b) => b.sentAt - a.sentAt);
+  let rows = '', lastLbl = '';
+  for (const m of mems) {
+    const l = dayLabel(m.sentAt); if (l !== lastLbl) { rows += `<div class="tl-day">${l}</div>`; lastLbl = l; }
+    const r = reactionsFor(m.id)[0]; const by = memberById(m.from);
+    rows += `<div class="tl-item" data-id="${m.id}" style="${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><div class="thumb">${mediaTag(m)}</div><div style="flex:1">
+      <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}</div></div>
+      ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div>`;
+  }
+  return `<div class="fam-head"><div><h1 class="title">Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
+   <div class="ctx"><span class="dot ${f.parentOnline ? 'on' : ''}"></span>${esc(cn)}’s screen is ${f.parentOnline ? 'on' : 'off'}${f.paused ? ' · recording paused' : ''}</div>
+   ${last ? `<div class="card hero"><div class="lbl">${esc(cn)}’s latest reaction</div><button class="react-row" data-react="${last.id}"><span class="face"><video src="${last.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc((lm && lm.caption) || 'Your memory')}</b><span class="s">${dayLabel(last.at)}, ${fmtT(last.at)} · ${len(last.len)}</span></span></button></div>` : ''}
+   ${!st.sharedToday ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">${st.days ? `Share today to keep your ${st.days}-day streak` : 'Today’s idea'}</div><b>${esc(idea)}</b></div><button class="btn btn-primary" data-cam aria-label="Open camera">${ic('camera')}</button></div>` : ''}
+   ${mems.length ? `<div class="sec-h"><h2>Memories</h2></div><div class="card">${rows}</div>`
+     : `<div class="card empty">${kin('happy')}<p>Send ${esc(cn)} your first photo or video. Their reaction will appear here.</p><button class="btn btn-primary chunky" data-cam>${ic('camera')}Open camera</button></div>`}`;
+}
+function people(f) {
+  const cn = f.parent.callName; const link = `${location.origin}/#join/${f.code}`; const setup = `${location.origin}/#setup/${f.code}`;
+  return `<div class="fam-head"><h1 class="title">Family</h1></div><div class="ctx">${esc(f.parent.name)}’s family · code <b style="color:var(--text);letter-spacing:.08em">${f.code}</b></div>
+   <div class="card list">
+    <div class="li"><span class="avatar">${ic('tablet')}</span><span class="grow"><b>${esc(cn)} · ${esc(f.parent.name)}</b><span class="s">${f.parentOnline ? 'Screen is on now' : 'Screen is off'}</span></span>${f.paused ? `<span class="pill p-info">${ic('pause')}Paused</span>` : f.parentOnline ? `<span class="pill p-success">${ic('check')}Ready</span>` : `<span class="pill p-warning">${ic('clock')}Offline</span>`}</div>
+    ${f.members.map((m) => `<div class="li">${av(m)}<span class="grow"><b>${esc(m.name)}${m.id === ME.memberId ? ' (you)' : ''}</b><span class="s">${esc(m.relation)}</span></span></div>`).join('')}
+   </div>
+   <div class="sec-h"><h2>Invite family</h2></div>
+   <div class="card" style="padding:16px;display:flex;gap:16px;align-items:center"><div class="qr" style="width:120px;height:120px"><img alt="QR code to join" src="/api/qr?text=${encodeURIComponent(link)}"></div><div style="flex:1"><p style="margin:0 0 10px">Brothers, sisters, grandkids: everyone can send ${esc(cn)} moments.</p><button class="btn btn-secondary" data-share="${esc(link)}">${ic('share')}Share invite</button></div></div>
+   <div class="sec-h"><h2>${esc(cn)}’s screen</h2></div>
+   <div class="card" style="padding:16px;display:flex;gap:16px;align-items:center"><div class="qr" style="width:120px;height:120px"><img alt="QR code to set up their screen" src="/api/qr?text=${encodeURIComponent(setup)}"></div><div style="flex:1"><p style="margin:0 0 4px">Scan this on ${esc(cn)}’s phone or tablet to set it up.</p><p class="tl-m" style="margin:0">Code ${f.code}</p></div></div>
+   <div class="sec-h"><h2>Consent and privacy</h2></div>
+   <div class="card" style="padding:16px"><p style="margin:0 0 6px">Agreed by ${esc(f.consent.by)} on behalf of ${esc(f.parent.name)} · ${new Date(f.consent.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</p>
+    <p class="tl-m" style="margin:0 0 8px">The camera records only while ${esc(cn)} watches something you sent, and their screen always shows “Recording”. Clips go to this family only.</p>
+    <button class="btn btn-secondary" data-pause>${ic('pause')}${f.paused ? 'Resume recording' : 'Pause recording'}</button></div>
+   <div class="sec-h"><h2>Demo</h2></div>
+   <div class="card" style="padding:16px"><p class="tl-m" style="margin:0 0 8px">Hackathon only. Deletes every memory and clip for this family so the demo starts clean. Members stay.</p>
+    <div id="resetBox"><button class="btn btn-secondary" data-reset>Reset demo</button></div></div>
+   <p style="text-align:center;margin-top:20px"><button class="btn btn-link" data-leave>Sign out on this phone</button></p>`;
+}
+app.addEventListener('click', async (e) => {
+  if (!app.querySelector('.fam')) return;
+  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes]'); if (!t) return;
+  haptic(8);
+  const box = $('#resetBox');
+  if (t.hasAttribute('data-reset')) { box.innerHTML = `<div class="confirm" role="alert"><span>Delete every memory and clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-reset-keep>Keep them</button><button class="btn btn-danger" data-reset-yes>Reset demo</button></div></div>`; box.querySelector('[data-reset-keep]').focus(); return; }
+  if (t.hasAttribute('data-reset-keep')) { box.innerHTML = '<button class="btn btn-secondary" data-reset>Reset demo</button>'; box.firstChild.focus(); return; }
+  if (t.hasAttribute('data-reset-yes')) { t.disabled = true; try { await postJSON(`/api/families/${ME.code}/reset`, {}); seenRows.clear(); toast('Demo reset. Ready for a fresh start.'); } catch (err) { t.disabled = false; toast(err.message, 'eye'); } return; }
+  if (t.dataset.tab) { famTab = t.dataset.tab; renderFamily(); window.scrollTo({ top: 0 }); }
+  else if (t.hasAttribute('data-cam')) openCamera();
+  else if (t.dataset.react) openReaction(t.dataset.react);
+  else if (t.dataset.share) { const url = t.dataset.share; try { if (navigator.share) await navigator.share({ title: 'Join our family on Cognii', text: `Join us on Cognii to share moments with ${F.parent.callName}.`, url }); else { await navigator.clipboard.writeText(url); toast('Invite link copied'); } } catch {} }
+  else if (t.hasAttribute('data-pause')) { await postJSON(`/api/families/${ME.code}/paused`, { paused: !F.paused }); toast(!F.paused ? 'Recording paused. They still see what you send.' : 'Recording resumed'); }
+  else if (t.hasAttribute('data-leave')) { store.set({}); ME = {}; location.hash = ''; location.reload(); }
+});
+
+/* reaction sheet */
+let sheetRet = null;
+function openReaction(id) {
+  const r = F.reactions.find((x) => x.id === id); if (!r) return; const m = F.memories.find((x) => x.id === r.memoryId); const cn = F.parent.callName;
+  sheetRet = document.activeElement;
+  const wrap = document.createElement('div'); wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="grab"></div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><h2 id="shT" style="font-size:17px;font-weight:600;margin:0">${esc(cn)} watching ${esc((m && m.caption) || 'your memory')}</h2><button class="btn btn-icon" data-close aria-label="Close">${ic('x')}</button></div>
+   <div class="player"><video src="${r.url}" controls autoplay playsinline></video>${m ? `<div class="inset">${mediaTag(m)}</div>` : ''}</div>
+   <div class="meta"><span><b>${dayLabel(r.at)}</b>, ${fmtT(r.at)}</span><span>Length <b>${len(r.len)}</b></span></div>
+   <p class="tl-m">Only your family can see this clip.</p><div class="cfm"></div>
+   <div style="display:flex;flex-wrap:wrap;gap:4px"><button class="btn btn-link" data-hide>${m && m.hidden ? `Show ${esc(cn)} this again` : `Don’t show ${esc(cn)} this again`}</button><button class="btn btn-link" style="color:var(--error-fg)" data-del>Delete clip</button></div>
+   <button class="btn btn-secondary btn-block" data-close style="margin-top:8px">Done</button></div>`;
+  document.body.appendChild(wrap); app.inert = true;
+  const close = () => { wrap.remove(); app.inert = false; sheetRet && sheetRet.focus && sheetRet.focus(); };
+  wrap.querySelector('.sheet [aria-label=Close]').focus();
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  wrap.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('[data-close]')) return close();
+    if (t.closest('[data-hide]') && m) { await postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'hidden', hidden: !m.hidden }); close(); toast(m.hidden ? `${cn} can see it again` : `${cn} won’t see this again`, 'eye'); }
+    if (t.closest('[data-del]')) { wrap.querySelector('.cfm').innerHTML = `<div class="confirm" role="alert"><span>Delete this clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-keep>Keep it</button><button class="btn btn-danger" data-yes>Delete clip</button></div></div>`; wrap.querySelector('[data-keep]').focus(); }
+    if (t.closest('[data-keep]')) { wrap.querySelector('.cfm').innerHTML = ''; wrap.querySelector('[data-del]').focus(); }
+    if (t.closest('[data-yes]')) { await api(`/api/families/${ME.code}/reactions/${r.id}`, { method: 'DELETE' }); sheetRet = null; close(); toast('Clip deleted'); }
+  });
+}
+
+/* ---------- camera (family) ---------- */
+let cam = null;
+async function openCamera(facing = 'environment') {
+  closeCamera(true);
+  const cn = F.parent.callName; const loves = F.parent.loves || [];
+  const el = document.createElement('div'); el.className = 'cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Camera');
+  el.innerHTML = `<video id="cv" playsinline muted autoplay class="${facing === 'user' ? 'mirror' : ''}"></video>
+   <div class="cam-top"><button class="cam-btn" data-c="close" aria-label="Close camera">${ic('x')}</button><button class="cam-btn" data-c="flip" aria-label="Switch camera">${ic('flip')}</button></div>
+   <div class="cam-hint" id="camHint">Tap for photo · hold for video</div>
+   <div class="cam-bottom"><label class="cam-btn" aria-label="Choose from library" style="cursor:pointer">${ic('image')}<input type="file" accept="image/*,video/*" class="sr" id="lib"></label>
+    <button class="shutter" id="shut" aria-label="Take photo. Hold to record video."><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" stroke="#FF3B30" stroke-width="5" stroke-dasharray="245" stroke-dashoffset="245" id="ring"/></svg><i></i></button>
+    <span style="width:48px"></span></div>`;
+  document.body.appendChild(el); app.inert = true;
+  cam = { el, facing, stream: null, blob: null, rec: null };
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false }));
+    const v = el.querySelector('#cv'); v.srcObject = cam.stream; await v.play().catch(() => {});
+  } catch (e) { el.querySelector('#camHint').textContent = camHelp(e) + ' You can still pick from your library.'; }
+  const shut = el.querySelector('#shut'); let holdT = 0, recording = false, t0 = 0, raf = 0;
+  const startRec = () => {
+    if (!cam.stream || !window.MediaRecorder) return; recording = true; haptic(15); shut.classList.add('is-rec');
+    const mime = pickMime(true); const chunks = []; const rec = new MediaRecorder(cam.stream, mime ? { mimeType: mime } : undefined); cam.rec = rec;
+    rec.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+    rec.onstop = () => { const type = (rec.mimeType || mime || 'video/mp4').split(';')[0]; review(new Blob(chunks, { type }), 'video'); };
+    rec.start(250); t0 = performance.now();
+    window.addEventListener('pointerup', stopRec, { once: true });
+    const ring = el.querySelector('#ring'); const tag = document.createElement('div'); tag.className = 'rec-time'; el.appendChild(tag);
+    const tick = () => { const s = (performance.now() - t0) / 1000; ring.style.strokeDashoffset = 245 - 245 * Math.min(1, s / 30); tag.textContent = len(s); if (s >= 30) return stopRec(); raf = requestAnimationFrame(tick); }; tick();
+  };
+  const stopRec = () => { if (!recording) return; recording = false; cancelAnimationFrame(raf); shut.classList.remove('is-rec'); el.querySelector('.rec-time')?.remove(); try { cam.rec.stop(); } catch {} };
+  shut.addEventListener('pointerdown', (e) => { e.preventDefault(); holdT = setTimeout(startRec, 300); });
+  const up = () => { if (recording) return stopRec(); clearTimeout(holdT); holdT = 0; snapPhoto(); };
+  shut.addEventListener('pointerup', up);
+  shut.addEventListener('pointercancel', () => { clearTimeout(holdT); stopRec(); });
+  shut.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); snapPhoto(); } });
+  shut.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]'); if (!c) return; haptic(8);
+    if (c.dataset.c === 'close') closeCamera(); if (c.dataset.c === 'flip') openCamera(cam.facing === 'user' ? 'environment' : 'user'); if (c.dataset.c === 'retake') openCamera(cam.facing); if (c.dataset.c === 'send') sendMemory(); });
+  el.querySelector('#lib').addEventListener('change', async (e) => { const file = e.target.files[0]; if (!file) return;
+    if (file.type.startsWith('video')) return review(file, 'video');
+    review(await shrinkPhoto(file), 'photo'); });
+  function snapPhoto() {
+    const v = el.querySelector('#cv'); if (!v.videoWidth) return; haptic([8, 30]);
+    const c = document.createElement('canvas'); const max = 1600; const sc = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+    c.width = v.videoWidth * sc; c.height = v.videoHeight * sc; const x = c.getContext('2d');
+    if (cam.facing === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
+    x.drawImage(v, 0, 0, c.width, c.height);
+    const flash = document.createElement('div'); flash.style.cssText = 'position:absolute;inset:0;background:#fff;z-index:5;animation:fadeIn .25s reverse forwards'; el.appendChild(flash); setTimeout(() => flash.remove(), 260);
+    c.toBlob((b) => review(b, 'photo'), 'image/jpeg', .88);
+  }
+  function review(blob, kind) {
+    cam.blob = blob; cam.kind = kind; if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
+    const url = URL.createObjectURL(blob);
+    el.querySelector('#cv').remove(); el.querySelector('.cam-bottom').remove(); el.querySelector('#camHint').remove(); el.querySelector('[data-c=flip]').style.visibility = 'hidden';
+    el.insertAdjacentHTML('afterbegin', kind === 'video' ? `<video class="shot" src="${url}" playsinline autoplay loop controls></video>` : `<img class="shot" src="${url}" alt="Your photo">`);
+    el.insertAdjacentHTML('beforeend', `<div class="review"><div class="prompts">${['Thinking of you', 'Remember this?', 'Love you', ...(loves.includes('Grandkids') ? ['Hi from the kids'] : [])].map((p) => `<button data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <input id="cap" placeholder="Say something to ${esc(cn)} (optional)" maxlength="120" enterkeyhint="send">
+      <div class="upl" hidden><i></i></div>
+      <div style="display:flex;gap:10px"><button class="btn chunky btn-secondary" data-c="retake" style="flex:none;width:56px;padding:0" aria-label="Retake">${ic('flip')}</button><button class="btn btn-primary chunky btn-block" data-c="send">${ic('send')}Send to ${esc(cn)}</button></div></div>`);
+    el.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { el.querySelector('#cap').value = b.dataset.p; haptic(8); }));
+    el.querySelector('#cap').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMemory(); });
+  }
+}
+function closeCamera(silent) { if (!cam) return; try { cam.rec && cam.rec.state === 'recording' && cam.rec.stop(); } catch {} if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop()); cam.el.remove(); cam = null; app.inert = false; }
+function sendMemory() {
+  if (!cam || !cam.blob || cam.sending) return; cam.sending = true;
+  const el = cam.el; const btn = el.querySelector('[data-c=send]'); btn.disabled = true; btn.lastChild.textContent = 'Sending…';
+  const bar = el.querySelector('.upl'); bar.hidden = false;
+  const cap = el.querySelector('#cap').value; const before = F.streak.days; const firstToday = !F.streak.sharedToday;
+  const blob = cam.blob, type = blob.type || (cam.kind === 'video' ? 'video/mp4' : 'image/jpeg');
+  const fail = (msg) => { if (!cam) return; cam.sending = false; btn.disabled = false; btn.lastChild.textContent = 'Try again'; bar.hidden = true; toast(msg || 'Couldn’t send. Check the connection and try again.', 'eye'); haptic([30, 30, 30]); };
+  // Network drops and server hiccups retry by themselves (3 tries); other errors stop and say why.
+  const attempt = (n) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `/api/families/${ME.code}/memories?memberId=${encodeURIComponent(ME.memberId)}&caption=${encodeURIComponent(cap)}`);
+  xhr.setRequestHeader('Content-Type', type);
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; };
+  const retry = () => { if (n < 3 && cam) { btn.lastChild.textContent = 'Retrying…'; bar.firstChild.style.width = '0%'; setTimeout(() => attempt(n + 1), 1000 * n); return true; } return false; };
+  xhr.onload = () => {
+    if (xhr.status >= 500 && retry()) return;
+    if (xhr.status >= 300) { let m; try { m = JSON.parse(xhr.responseText).error; } catch {} return fail(m); }
+    closeCamera(); famTab = 'story'; haptic([10, 40, 10]);
+    const burst = document.createElement('div'); burst.className = 'sent-burst';
+    const streakNow = firstToday ? before + 1 : before;
+    burst.innerHTML = `<div>${firstToday && streakNow > 1 ? `<span class="streak" style="height:56px;font-size:24px;padding:0 18px">${ic('flame')}${streakNow}</span><span>${streakNow}-day streak!</span>` : `${ic('check')}<span>Sent to ${esc(F.parent.callName)}</span>`}</div>`;
+    document.body.appendChild(burst); if (firstToday) confetti(60); setTimeout(() => burst.remove(), 1600);
+  };
+  xhr.onerror = () => { if (!retry()) fail(); };
+  xhr.send(blob);
+  };
+  attempt(1);
+}
+// Library photos are shrunk to 1600 px JPEG like camera photos, so big phone pictures send fast. Falls back to the original file.
+async function shrinkPhoto(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    const b = await new Promise((res) => c.toBlob(res, 'image/jpeg', .88));
+    return b && b.size < file.size ? b : file;
+  } catch { return file; }
+}
+
+/* ---------- parent screen ---------- */
+const PS = { started: false, state: 'home', mid: null, rec: null, stream: null, chunks: [], t0: 0, timers: [] };
+let wake = null, actx = null;
+const REL = { Daughter: 'Your daughter', Son: 'Your son', Grandchild: 'Your grandchild', Partner: 'Your partner' };
+const sentence = (m) => { const b = memberById(m.from); const r = REL[b.relation]; return `${r ? r + ' ' : ''}${b.name} sent you ${m.kind === 'video' ? 'a video' : 'a photo'}`; };
+const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || m.status === 'watching') && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
+const favourite = () => F.memories.filter((m) => m.status === 'reacted' && !m.hidden).sort((a, b) => b.sentAt - a.sentAt)[0];
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PS.started) keepAwake(); });
+function chime() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
+  [[659.25, 0], [880, .18]].forEach(([fq, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = fq; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.18, t + d + .03); g.gain.exponentialRampToValueAtTime(.001, t + d + 1.2); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 1.3); }); } catch {} }
+async function parentApp() {
+  stopPreview(); parentMode(true); connect('parent');
+  if (!F) { try { F = await api(`/api/families/${ME.code}`); } catch (e) { app.innerHTML = `<div class="sn"><div class="sn-mid"><p class="sn-say">Can’t connect right now</p><p class="sn-hint">${esc(e.message)}</p></div></div>`; return; } }
+  onFamily = () => { if (PS.state === 'home' && PS.started) renderParent(); };
+  onEvent = (e) => { if (e.type === 'memory:new' && PS.started) { chime(); haptic([20, 80, 20]); if (PS.state === 'home' || PS.state === 'done') { PS.state = 'home'; renderParent(true); } } };
+  if (!PS.started) {
+    const cn = F.parent.callName;
+    app.innerHTML = `<div class="sn"><div class="start-screen"><div class="orb"><div class="core">${ic('heart')}</div></div><p class="sn-say">${esc(F.parent.name)}’s screen</p></div><button class="big" id="go">${ic('play')}Start</button><p class="sn-hint">Tap once to turn on sound for ${esc(cn)}</p></div>`;
+    $('#go').addEventListener('click', () => { startParent(); renderParent(); }, { once: true });
+    return;
+  }
+  renderParent();
+}
+// Runs inside a tap: browsers only allow sound and the wake lock after the person touches the screen.
+function startParent() {
+  PS.started = true; keepAwake();
+  // Once a minute: keep the date line and the evening warmth current while nothing is playing.
+  clearInterval(PS.tick); PS.tick = setInterval(() => { if (ME.role !== 'parent') return; parentMode(true); if (PS.state === 'home') renderParent(); }, 60000);
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
+    const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0);
+  } catch {}
+}
+const clearTimers = () => { PS.timers.forEach(clearTimeout); PS.timers = []; };
+function dayLine() { const n = new Date(); return `<div class="sn-day"><b>${n.toLocaleDateString([], { weekday: 'long' })}</b>${partOfDay()[0].toUpperCase() + partOfDay().slice(1)} · ${n.toLocaleDateString([], { month: 'long', day: 'numeric' })}</div>`; }
+function renderParent(arrive) {
+  clearTimers();
+  const m = nextNew(); const fav = favourite(); const by = m && memberById(m.from);
+  app.innerHTML = `<div class="sn">${dayLine()}<div class="sn-mid">
+    <div class="orb ${m ? 'new' : ''} ${arrive ? 'arrive' : ''}"><div class="core">${m ? (by.avatar ? `<img src="${by.avatar}" alt="">` : `<span class="ini" aria-hidden="true">${esc(by.name[0])}</span>`) : ic('heart')}</div></div>
+    <p class="sn-say">${m ? esc(sentence(m)) : `Good ${partOfDay()}, ${esc(F.parent.name)}`}</p>
+    ${!m && !fav ? `<p class="sn-hint" style="margin:0">Your family will send something soon</p>` : ''}
+   </div>
+   ${m || fav ? `<div><button class="big" data-p="${m ? m.id : fav.id}">${ic(m ? 'play' : 'heart')}${m ? 'See it' : 'Show me a memory'}</button>${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;
+  const b = app.querySelector('[data-p]'); if (b) b.addEventListener('click', () => watch(b.dataset.p), { once: true });
+  if (arrive && m) say(sentence(m));
+}
+async function watch(mid) {
+  if (PS.state !== 'home') return; PS.state = 'starting'; PS.mid = mid; haptic(10);
+  const m = F.memories.find((x) => x.id === mid); const by = memberById(m.from);
+  postJSON(`/api/families/${ME.code}/memories/${mid}/status`, { status: 'watching' }).catch(() => {});
+  const rel = (REL[by.relation] || '').toLowerCase();
+  // Draw the view inside the tap, with the memory hidden until the camera is rolling, so the first look is captured.
+  app.innerHTML = `<div class="sn"><div class="sn-view"><div class="stage pending">
+    ${m.kind === 'video' ? `<video id="mv" src="${m.url}" playsinline preload="auto"></video>` : `<img id="mi" src="${m.url}" alt="">`}</div>
+    <div>${m.caption ? `<p class="sn-caption">${esc(m.caption)}</p>` : ''}<p class="sn-from">From ${rel ? rel + ' ' : ''}${esc(by.name)}</p></div></div>
+    <div><button class="big sec wait" data-done aria-hidden="true" tabindex="-1">${ic('square')}I’m done</button></div></div>`;
+  const v = $('#mv');
+  // iPhone only allows a video to play with sound if play() starts inside the tap: start it now, pause until the camera is ready.
+  if (v) { v.muted = false; const p = v.play(); if (p) p.then(() => { if (PS.state === 'starting') v.pause(); }).catch(() => {}); }
+  let capturing = false;
+  if (!F.paused) {
+    try { PS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 } }, audio: true });
+      const mime = pickMime(true); PS.chunks = []; PS.rec = new MediaRecorder(PS.stream, mime ? { mimeType: mime } : undefined);
+      PS.rec.ondataavailable = (e) => e.data.size && PS.chunks.push(e.data); PS.rec.start(500); PS.t0 = Date.now(); capturing = true; }
+    catch (e) { if (PS.stream) PS.stream.getTracks().forEach((t) => t.stop()); PS.stream = null; PS.rec = null; }
+  }
+  PS.state = 'playing';
+  const stage = app.querySelector('.stage');
+  if (capturing) { stage.classList.add('recording'); stage.insertAdjacentHTML('afterbegin', '<div class="rec" role="status"><i></i>Recording</div>'); }
+  stage.classList.remove('pending');
+  const done = app.querySelector('[data-done]');
+  done.addEventListener('click', () => finishWatch(), { once: true });
+  PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 15000));
+  PS.timers.push(setTimeout(() => finishWatch(), 120000));
+  if (v) {
+    try { v.currentTime = 0; } catch {}
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    v.addEventListener('ended', () => PS.timers.push(setTimeout(finishWatch, 2500)), { once: true });
+    v.addEventListener('error', () => PS.timers.push(setTimeout(finishWatch, 4000)), { once: true });
+  } else PS.timers.push(setTimeout(finishWatch, 12000));
+}
+// Uploads a blob, retrying network errors and server hiccups with backoff (1, 2, 4, 8 s).
+async function uploadRetry(url, blob, tries = 5) {
+  let lastErr = 'Couldn’t send. Check the connection and try again.';
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return j;
+      lastErr = j.error || lastErr;
+      if (r.status < 500 && r.status !== 408 && r.status !== 429) break;
+    } catch {}
+    if (i < tries - 1) await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
+  }
+  throw new Error(lastErr);
+}
+async function finishWatch() {
+  if (PS.state !== 'playing') return; PS.state = 'ending'; clearTimers();
+  const m = F.memories.find((x) => x.id === PS.mid); const by = memberById(m.from);
+  const v = $('#mv'); if (v) v.pause();
+  let captured = false;
+  if (PS.rec) {
+    const rec = PS.rec, secs = (Date.now() - PS.t0) / 1000;
+    const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(PS.chunks, { type: (rec.mimeType || 'video/mp4').split(';')[0] })); try { rec.stop(); } catch { res(null); } });
+    PS.stream.getTracks().forEach((t) => t.stop()); PS.rec = null; PS.stream = null;
+    if (blob && blob.size) { captured = true;
+      uploadRetry(`/api/families/${ME.code}/memories/${m.id}/reactions?len=${secs.toFixed(1)}`, blob)
+        .catch(() => postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'seen' }).catch(() => {})); }
+    else postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'seen' }).catch(() => {});
+  } else postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'seen' }).catch(() => {});
+  m.status = captured ? 'reacted' : (m.status === 'reacted' ? 'reacted' : 'seen');
+  PS.state = 'done';
+  app.innerHTML = `<div class="sn" data-home style="cursor:pointer">${dayLine()}<div class="sn-mid"><div class="orb done"><div class="core">${ic('heart')}</div></div><p class="sn-say">${captured ? `${esc(by.name)} will see how you felt` : `That was from ${esc(by.name)}`}</p></div></div>`;
+  const home = () => { if (PS.state !== 'done') return; PS.state = 'home'; renderParent(); };
+  app.querySelector('[data-home]').addEventListener('click', home);
+  PS.timers.push(setTimeout(home, 8000));
+}
+
+route();
+})();

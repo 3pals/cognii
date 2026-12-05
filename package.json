@@ -1,0 +1,24 @@
+{
+  "name": "cognii",
+  "version": "1.0.0",
+  "description": "Cognii: share a moment, see how they felt. Memory-care hackathon app.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "share": "npx --yes cloudflared tunnel --url http://localhost:3000",
+    "dev": "node --watch server.js",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
