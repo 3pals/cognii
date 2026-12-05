@@ -1,6 +1,7 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
+**Version:** 1.4 · 2026-12-05 (optional memory video, off by default: one photo + caption → a 5 s gentle clip, family approves before the parent sees it)
+**Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
 **Earlier:** 1.2 · 2026-12-05 (named Cognii; live two-phone app; Duolingo-style onboarding; Apple-style motion)
 **Closest existing app:** BeReal (live, in-the-moment capture, both sides of the moment, no filters). Cognii's twist: the second camera is the parent's face reacting.
 **App:** Cognii, a memory-care app for a hackathon. Families send photos and videos; a senior with memory loss sees them on one calm screen and taps one big button; the senior's reaction (face + voice) is recorded and saved to a shared storyline the family can watch.
@@ -145,7 +146,17 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
 - Library photos are shrunk to 1600 px JPEG like camera photos.
 - The parent-setup celebration has no confetti (rule 14). Kin stays there, as the family member is doing the setup.
 
+## Decisions in 1.4 (Dec 5): optional memory video
+Off unless the server runs with `MEMORY_VIDEO=on`; with it off the app is unchanged. Code in `memory-video/`.
+- **Pipeline** mirrors the Weave tool "Family Memory Photo to Gentle Video" (v2): upscale 2× with face enhance **off**, describe photo, write a gentle prompt, make an end frame, Seedance 2.0 Mini 5 s 720p, no audio. Colour correction is neutral (no tint, contrast +8 at most). Prompts live in `memory-video/prompts.js`.
+- **Provider:** mock for now (free, no network). fal.ai next (Gilbert, Dec 5). The Weave API needs a Pro, Team or Enterprise plan; we're on Free. *Why:* not yet asked.
+- **Never blocks anything:** the photo is sent and shown as before; the video is made in the background. Any failure, timeout (8 min) or missing key → the memory stays a photo, error logged. Photos only (JPEG, PNG, WebP); at most 10 videos per family per day.
+- **Family approves every video** before the parent sees it. Storyline pill: **Making a video** (neutral) → **Check the video** (warning, opens a sheet) → **Video approved** (success). The sheet shows the whole frame, says faces can change, and offers **Show Dad** or **Keep the photo** (deletes the clip). Any family member can approve.
+- **Parent's screen:** an approved video plays **once**, muted, over the photo inside the usual 12 s, then fades back to the **real photo** (the end frame is AI-made). "Recording" stays on screen. No loop, no zoom, no new colours.
+- **Known risk, seen in the first real clip:** Seedance changed both faces within about 1 s (younger, different people). Review is the safety net; the prompt and the end-frame step need tuning before this goes near a real parent.
+
 ## Open decisions for Edward
+- [ ] Memory video consent: families agree to recording, not to sending photos to an AI service. Add an opt-in before turning `MEMORY_VIDEO` on for real families.
 - [ ] ICP palette scope: parent's screen only (current) or the whole brand, family app included (would drop the family app's blue accent and dark mode).
 - [ ] Recording red (#D92D20 frame, #FF5A47 dot) vs the brick button (#742A16): distinct in luminance, but both warm reds. Keep, or move recording to a near-black frame with the red dot only.
 - [ ] User testing of the parent palette with people at different stages before locking it (the study's own caveat).

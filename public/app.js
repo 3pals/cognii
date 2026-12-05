@@ -343,6 +343,12 @@ const PROMPTS = { Music: 'Play a song you both love', Grandkids: 'A quick hello 
   Garden: 'What’s blooming outside', Sports: 'The game you’re watching', Pets: 'Say hi from the pet', Travel: 'Where you are right now', Dancing: 'A little dance for them' };
 const STAT = { sending: ['neutral', 'upload', 'Sending'], unseen: ['warning', 'clock', 'Not seen yet'], watching: ['info', 'play', 'Watching now'], reacted: ['success', 'check', 'Reacted'], seen: ['info', 'eye', 'Seen · camera off'] };
 const pill = (k) => { const [c, i, w] = STAT[k] || STAT.unseen; return `<span class="pill p-${c} ${k === 'watching' ? 'p-live' : ''}">${ic(i)}${w}</span>`; };
+// Optional memory video: only present when the server has it on. Failed or discarded videos show nothing (photo stays).
+const videoPill = (m) => { const v = m.video; if (!v) return '';
+  if (v.status === 'pending') return `<span class="pill p-neutral">${ic('spark')}Making a video</span>`;
+  if (v.status === 'ready' && !v.approved) return `<button class="pill p-warning pill-btn" data-film="${m.id}">${ic('play')}Check the video</button>`;
+  if (v.status === 'ready') return `<span class="pill p-success">${ic('check')}Video approved</span>`;
+  return ''; };
 const mediaTag = (m, cls = '') => m.kind === 'video' ? `<video class="${cls}" src="${m.url}#t=0.1" muted playsinline preload="metadata"></video>` : `<img class="${cls}" src="${m.url}" alt="" loading="lazy">`;
 const av = (m) => m.avatar ? `<span class="avatar"><img src="${m.avatar}" alt=""></span>` : `<span class="avatar" aria-hidden="true">${esc((m.name || '?')[0])}</span>`;
 let famTab = 'story', seenRows = new Set();
@@ -356,6 +362,7 @@ async function familyApp() {
     if (e.type === 'reaction:new') { haptic([20, 60, 20]); confetti(40); toast(`${cn} reacted to your memory`, 'heart', { label: 'Watch', fn: () => openReaction(e.reactionId) }); }
     if (e.type === 'parent:online') toast(`${cn}’s screen is on`, 'tablet');
     if (e.type === 'member:new') toast(`${e.name} joined the family`, 'users');
+    if (e.type === 'video:ready') toast(`A video is ready to check before ${cn} sees it`, 'spark', { label: 'Check', fn: () => openFilm(e.memoryId) });
   };
   renderFamily();
   if (pendingCam) { pendingCam = false; openCamera(); }
@@ -380,7 +387,7 @@ function storyline(f) {
     const l = dayLabel(m.sentAt); if (l !== lastLbl) { rows += `<div class="tl-day">${l}</div>`; lastLbl = l; }
     const r = reactionsFor(m.id)[0]; const by = memberById(m.from);
     rows += `<div class="tl-item" data-id="${m.id}" style="${seenRows.has(m.id) ? 'animation:none' : ''}"><div class="tl-mem"><div class="thumb">${mediaTag(m)}</div><div style="flex:1">
-      <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}</div></div>
+      <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${m.video ? `<div class="pills">${pill(m.status)}${videoPill(m)}</div>` : pill(m.status)}</div></div>
       ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div>`;
   }
   return `<div class="fam-head"><div><h1 class="title">Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
@@ -412,7 +419,7 @@ function people(f) {
 }
 app.addEventListener('click', async (e) => {
   if (!app.querySelector('.fam')) return;
-  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes]'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-cam],[data-react],[data-film],[data-share],[data-pause],[data-leave],[data-reset],[data-reset-keep],[data-reset-yes]'); if (!t) return;
   haptic(8);
   const box = $('#resetBox');
   if (t.hasAttribute('data-reset')) { box.innerHTML = `<div class="confirm" role="alert"><span>Delete every memory and clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-reset-keep>Keep them</button><button class="btn btn-danger" data-reset-yes>Reset demo</button></div></div>`; box.querySelector('[data-reset-keep]').focus(); return; }
@@ -421,6 +428,7 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.tab) { famTab = t.dataset.tab; renderFamily(); window.scrollTo({ top: 0 }); }
   else if (t.hasAttribute('data-cam')) openCamera();
   else if (t.dataset.react) openReaction(t.dataset.react);
+  else if (t.dataset.film) openFilm(t.dataset.film);
   else if (t.dataset.share) { const url = t.dataset.share; try { if (navigator.share) await navigator.share({ title: 'Join our family on Cognii', text: `Join us on Cognii to share moments with ${F.parent.callName}.`, url }); else { await navigator.clipboard.writeText(url); toast('Invite link copied'); } } catch {} }
   else if (t.hasAttribute('data-pause')) { await postJSON(`/api/families/${ME.code}/paused`, { paused: !F.paused }); toast(!F.paused ? 'Recording paused. They still see what you send.' : 'Recording resumed'); }
   else if (t.hasAttribute('data-leave')) { store.set({}); ME = {}; location.hash = ''; location.reload(); }
@@ -450,6 +458,31 @@ function openReaction(id) {
     if (t.closest('[data-del]')) { wrap.querySelector('.cfm').innerHTML = `<div class="confirm" role="alert"><span>Delete this clip? It can’t be undone.</span><div><button class="btn btn-secondary" data-keep>Keep it</button><button class="btn btn-danger" data-yes>Delete clip</button></div></div>`; wrap.querySelector('[data-keep]').focus(); }
     if (t.closest('[data-keep]')) { wrap.querySelector('.cfm').innerHTML = ''; wrap.querySelector('[data-del]').focus(); }
     if (t.closest('[data-yes]')) { await api(`/api/families/${ME.code}/reactions/${r.id}`, { method: 'DELETE' }); sheetRet = null; close(); toast('Clip deleted'); }
+  });
+}
+
+/* memory video review sheet: a family member approves before the parent ever sees it */
+function openFilm(mid) {
+  const m = F.memories.find((x) => x.id === mid); if (!m || !m.video || m.video.status !== 'ready') return; const cn = F.parent.callName;
+  sheetRet = document.activeElement;
+  const wrap = document.createElement('div'); wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="grab"></div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><h2 id="shT" style="font-size:17px;font-weight:600;margin:0">Check the video before ${esc(cn)} sees it</h2><button class="btn btn-icon" data-close aria-label="Close">${ic('x')}</button></div>
+   <div class="player film-check"><video src="${m.video.url}" poster="${m.url}" controls autoplay muted playsinline></video></div>
+   <p class="tl-m" style="margin:10px 0 12px">AI made this from your photo${m.caption ? ` “${esc(m.caption)}”` : ''}. Faces can change. Show it only if everyone still looks like themselves.</p>
+   <button class="btn btn-primary btn-block chunky" data-ok>${ic('check')}Show ${esc(cn)}</button>
+   <button class="btn btn-link btn-block" data-no style="margin-top:4px">Keep the photo</button></div>`;
+  document.body.appendChild(wrap); app.inert = true;
+  const close = () => { wrap.remove(); app.inert = false; sheetRet && sheetRet.focus && sheetRet.focus(); };
+  wrap.querySelector('[data-ok]').focus();
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  wrap.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-close],[data-ok],[data-no]'); if (!t) return;
+    if (t.hasAttribute('data-close')) return close();
+    t.disabled = true; const ok = t.hasAttribute('data-ok');
+    try { await postJSON(`/api/families/${ME.code}/memories/${m.id}/video/${ok ? 'approve' : 'discard'}`, {}); sheetRet = null; close();
+      toast(ok ? `${cn} will see the video` : `${cn} will see the photo`, ok ? 'check' : 'image'); }
+    catch (err) { t.disabled = false; toast(err.message, 'eye'); }
   });
 }
 
@@ -607,6 +640,7 @@ function renderParent(arrive) {
   const b = app.querySelector('[data-p]'); if (b) b.addEventListener('click', () => watch(b.dataset.p), { once: true });
   if (arrive && m) say(sentence(m));
 }
+const film = (m) => m.kind === 'photo' && m.video && m.video.status === 'ready' && m.video.approved && m.video.url;
 async function watch(mid) {
   if (PS.state !== 'home') return; PS.state = 'starting'; PS.mid = mid; haptic(10);
   const m = F.memories.find((x) => x.id === mid); const by = memberById(m.from);
@@ -614,7 +648,7 @@ async function watch(mid) {
   const rel = (REL[by.relation] || '').toLowerCase();
   // Draw the view inside the tap, with the memory hidden until the camera is rolling, so the first look is captured.
   app.innerHTML = `<div class="sn"><div class="sn-view"><div class="stage pending">
-    ${m.kind === 'video' ? `<video id="mv" src="${m.url}" playsinline preload="auto"></video>` : `<img id="mi" src="${m.url}" alt="">`}</div>
+    ${m.kind === 'video' ? `<video id="mv" src="${m.url}" playsinline preload="auto"></video>` : `<img id="mi" src="${m.url}" alt="">`}${film(m) ? `<video id="mf" class="film" src="${m.video.url}" muted playsinline preload="auto" aria-hidden="true"></video>` : ''}</div>
     <div>${m.caption ? `<p class="sn-caption">${esc(m.caption)}</p>` : ''}<p class="sn-from">From ${rel ? rel + ' ' : ''}${esc(by.name)}</p></div></div>
     <div><button class="big sec wait" data-done aria-hidden="true" tabindex="-1">${ic('square')}I’m done</button></div></div>`;
   const v = $('#mv');
@@ -631,6 +665,13 @@ async function watch(mid) {
   const stage = app.querySelector('.stage');
   if (capturing) { stage.classList.add('recording'); stage.insertAdjacentHTML('afterbegin', '<div class="rec" role="status"><i></i>Recording</div>'); }
   stage.classList.remove('pending');
+  // Approved memory video: plays once over the photo, then fades back to the real photo. Any problem → just the photo.
+  const fv = $('#mf');
+  // It stays invisible until it is actually playing, so a slow load never hides the photo; a stall gives up after 9 s.
+  if (fv) { let gone = false; const back = () => { if (gone) return; gone = true; fv.classList.remove('on'); setTimeout(() => fv.remove(), 700); };
+    fv.addEventListener('playing', () => { if (!gone) fv.classList.add('on'); }, { once: true });
+    fv.addEventListener('ended', back, { once: true }); fv.addEventListener('error', back, { once: true });
+    PS.timers.push(setTimeout(back, 9000)); fv.play().catch(back); }
   const done = app.querySelector('[data-done]');
   done.addEventListener('click', () => finishWatch(), { once: true });
   PS.timers.push(setTimeout(() => { done.classList.remove('wait'); done.removeAttribute('aria-hidden'); done.removeAttribute('tabindex'); }, 15000));

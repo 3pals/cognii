@@ -66,6 +66,8 @@ function writeMedia(buf, mime) {
   fs.writeFileSync(path.join(MEDIA, name), buf);
   return `/media/${name}`;
 }
+// Optional memory video (memory-video/). Off unless MEMORY_VIDEO=on; when off, nothing below changes.
+const VIDEO = process.env.MEMORY_VIDEO === 'on' ? require('./memory-video')({ app, db, fam, push, writeMedia, mediaDir: MEDIA }) : null;
 
 // --- families ---
 app.post('/api/families', (req, res) => {
@@ -111,6 +113,7 @@ app.post('/api/families/:code/memories', raw, (req, res) => {
   const m = { id: rid(), from: from.id, kind: mime.startsWith('video') ? 'video' : 'photo', url: writeMedia(req.body, mime), mime,
     caption: clean(req.query.caption, 120), sentAt: Date.now(), status: 'unseen', hidden: false };
   f.memories.push(m);
+  if (VIDEO) VIDEO.enqueue(f, m);
   push(f, { type: 'memory:new', memoryId: m.id, from: from.name });
   res.json(m);
 });
@@ -149,7 +152,8 @@ app.delete('/api/families/:code/reactions/:id', (req, res) => {
 // Hackathon only: wipe this family's memories and clips (files too) so the demo can start clean. Members and consent stay.
 app.post('/api/families/:code/reset', (req, res) => {
   const f = fam(req, res); if (!f) return;
-  for (const x of [...f.memories, ...f.reactions]) { try { fs.unlinkSync(path.join(MEDIA, path.basename(x.url))); } catch {} }
+  for (const x of [...f.memories, ...f.reactions]) { try { fs.unlinkSync(path.join(MEDIA, path.basename(x.url))); } catch {}
+    if (x.video && x.video.url) try { fs.unlinkSync(path.join(MEDIA, path.basename(x.video.url))); } catch {} }
   f.memories = []; f.reactions = []; f.paused = false;
   push(f, { type: 'reset' }); res.json({ ok: true });
 });

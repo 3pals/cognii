@@ -18,10 +18,17 @@ module.exports = defineConfig({
       args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
     },
   },
-  webServer: {
+  webServer: [{
     command: 'node server.js',
     url: 'http://localhost:3100',
     reuseExistingServer: false,
     env: { PORT: '3100', DATA_DIR: path.join(require('os').tmpdir(), `cognii-test-${Date.now()}`) },
-  },
+  }, {
+    // Same app with the optional memory video on, using the free mock provider (tests/memory-video.spec.js).
+    command: 'node server.js',
+    url: 'http://localhost:3101',
+    reuseExistingServer: false,
+    env: { PORT: '3101', DATA_DIR: path.join(require('os').tmpdir(), `cognii-test-video-${Date.now()}`),
+      MEMORY_VIDEO: 'on', MEMORY_VIDEO_PROVIDER: 'mock', MEMORY_VIDEO_MOCK_DELAY_MS: '500' },
+  }],
 });
