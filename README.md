@@ -42,6 +42,33 @@ node tests/screens.js    # screenshots of every screen, light and dark, at 390px
 ```
 Both start their own server on a spare port with a throwaway data folder, so your demo data is untouched.
 
+## Team workflow
+`main` is always demo-ready: it runs and `npm test` passes. Nobody pushes straight to `main`.
+
+1. **Start from the latest:** `git checkout main`, then `git pull`.
+2. **Make a branch** named after you and the change: `git checkout -b maya/streak-chip`.
+3. **Keep changes small** and commit often. Pull `main` into your branch at least once an hour (`git pull origin main`) so conflicts stay small.
+4. **Before you open a pull request:**
+   - `npm test` passes (first time on a machine: `npx playwright install chromium`)
+   - if you changed a screen, run `node tests/screens.js` and look at it in light and dark
+   - if you made a product or design decision, update `PRODUCT_SPEC_cognii.md` and bump its version
+5. **Open a pull request** (`gh pr create` or on GitHub). One teammate looks at it, then merge it. Delete the branch after.
+
+**One owner per area.** Most of the app is in `public/app.js`, so two people editing the same section will clash. Split the work by area:
+
+| Area | Where |
+| --- | --- |
+| Server and realtime | `server.js` |
+| Onboarding (Kin, the three flows) | `public/app.js` → "onboarding engine" section (`FLOWS`) |
+| Family app and camera | `public/app.js` → "family app" and "camera" sections |
+| Parent's screen | `public/app.js` → "parent screen" section, and the `--sn-*` styles in `public/app.css` |
+
+Shared files (the tokens at the top of `app.css`, the spec, the brand doc): say so in the team chat before you change them.
+
+**Never commit** `data/` (your local memories and clips), `.env` files or keys. `.gitignore` already leaves `data/` out.
+
+**Demo:** the person running the demo starts the server and `npm run share` on their own laptop, and both phones open that link. When `main` works end to end on real phones, tag it: `git tag demo-ready`, then `git push --tags`. If something breaks later, `git checkout demo-ready` gets you back to the last good version.
+
 ## Files
 | File | What |
 | --- | --- |
