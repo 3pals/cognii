@@ -1,6 +1,7 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
+**Version:** 1.4 · 2026-12-05 (Supabase backend for the Expo app: tables, private storage, realtime; see `BACKEND_SUPABASE.md`)
+**Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
 **Earlier:** 1.2 · 2026-12-05 (named Cognii; live two-phone app; Duolingo-style onboarding; Apple-style motion)
 **Closest existing app:** BeReal (live, in-the-moment capture, both sides of the moment, no filters). Cognii's twist: the second camera is the parent's face reacting.
 **App:** Cognii, a memory-care app for a hackathon. Families send photos and videos; a senior with memory loss sees them on one calm screen and taps one big button; the senior's reaction (face + voice) is recorded and saved to a shared storyline the family can watch.
@@ -145,7 +146,16 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
 - Library photos are shrunk to 1600 px JPEG like camera photos.
 - The parent-setup celebration has no confetti (rule 14). Kin stays there, as the family member is doing the setup.
 
+## Decisions in 1.4 (Dec 5)
+- **Backend for the Expo app is Supabase** (free plan), used straight from the phones through `src/services/cogniiService.ts`. No separate server. The Express app stays as is until the Expo app replaces it.
+- Free tools only. Free-plan limits shape the app: photos up to 15 MB, reaction videos up to 50 MB, project pauses after a week with no use.
+- Statuses are `not_seen` → `watching` → `reacted`. **Reacted** happens only when a reaction video is saved, and is final.
+- Media is private; phones get one-hour signed links. Realtime carries rows only, never media.
+- Demo identities `maya-001` (family) and `dad-001` (senior). **No sign-in yet:** anyone with the app's public key can read and add demo data. Real sign-in is required before a real family uses it.
+- The senior's inbox shows the newest memory that has no reaction yet, including one left on **Watching** if the app closed mid-watch.
+
 ## Open decisions for Edward
+- [ ] Sign-in for the Expo app (Supabase anonymous sign-in + a family table is the free, quickest step up).
 - [ ] ICP palette scope: parent's screen only (current) or the whole brand, family app included (would drop the family app's blue accent and dark mode).
 - [ ] Recording red (#D92D20 frame, #FF5A47 dot) vs the brick button (#742A16): distinct in luminance, but both warm reds. Keep, or move recording to a near-black frame with the red dot only.
 - [ ] User testing of the parent palette with people at different stages before locking it (the study's own caveat).
