@@ -1,12 +1,13 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
+**Version:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
+**Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
 **Earlier:** 1.2 · 2026-12-05 (named Cognii; live two-phone app; Duolingo-style onboarding; Apple-style motion)
 **Closest existing app:** BeReal (live, in-the-moment capture, both sides of the moment, no filters). Cognii's twist: the second camera is the parent's face reacting.
 **App:** Cognii, a memory-care app for a hackathon. Families send photos and videos; a senior with memory loss sees them on one calm screen and taps one big button; the senior's reaction (face + voice) is recorded and saved to a shared storyline the family can watch.
 **Problem:** memory care, dementia and cognitive decline. Seniors react to people and moments, but those reactions are never captured. "No Facebook, no Twitter captures how your dad reacted to seeing your photo."
 **Narrative:** a storyline for the people you love: every memory a family shares, and how their parent felt seeing it.
-**Sits on:** `DESIGN_SYSTEM.md` 2.0 and `BRAND_cognii.md` 0.1 (new product family, draft).
+**Sits on:** `DESIGN_SYSTEM.md` 2.0 and `BRAND_cognii.md` 0.3 (identity v0.2 from the team's visual identity board).
 
 ---
 
@@ -116,15 +117,15 @@ Circle ──< Membership >─────┘     Memory.sharedBy → Family mem
 
 Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding and the family app. Everything else follows `DESIGN_SYSTEM.md` 2.0 unchanged.
 
-1. **Type scale (senior):** day name 28px/700, memory caption 34px/700, prompt 28px/600, button labels 28px/600, date line and sender 22px/400–600, consent hint 18px/400. *Reason:* older eyes and cognitive load. Precedence rule 1 (user workflow) beats the 14px body default.
-2. **Button size (senior):** the one primary button is 96px tall and full width, 24px radius. *Reason:* tremor and low dexterity; Apple HIG's 44pt minimum is a floor, not a target, for this user. Still a rounded rectangle, never a pill.
+1. **Type scale (senior)** (1.4): Atkinson Hyperlegible 400/700, **28px minimum**. Day name 34/700, date line 28/400, sentence 30/700, key word 30/700, caption 32/700, sender and hint 28/400, Recording chip 28/700. *Reason:* older eyes and cognitive load. Precedence rule 1 (user workflow) beats the 14px body default.
+2. **The key (senior)** (1.4, replaces the full-width 96px button): the app icon made big enough to press. Brick rounded square with 25% corners, `min(200px, 52vw, 26dvh)`, centred in the lower third, ivory ii glyph, a solid darker base 7% of its height, the word underneath. *Reason:* the identity board ("the brand is the thing you tap"); tremor and low dexterity, so far above the 44pt floor. "I'm done" stays a full-width 96px secondary button (sand fill, 3px charcoal outline).
 3. **The orb** (changed in 1.3): a still circle is the senior home's single focal point. Idle: warm fill, 3px dark outline, a heart. Something new: the sender's selfie inside an 8px near-black ring, arriving once with a slow 1.2s fade (no loop). No blue, no glow, no breathing. *Reason:* ICP colour study (override 9): blue perception fades first, glows and looping motion can be read as objects or movement. It replaces text the senior can't process.
 4. **No navigation, no status pills, no numbers on the senior screen**, except the date in the orientation line ("Saturday · Morning · December 5"). *Reason:* the senior reacts, they don't read or choose; the date is a standard dementia orientation aid.
-5. **Recording uses a 4px red frame (#D92D20) and a still red dot (#FF5A47) with a white word** on a small near-black chip (no pulsing, 1.3). *Reason:* universal convention; the brand `--rec` red is too dark to see on the chip. It is a temporary state, not a status pill.
+5. **Recording** (1.4): a 4px charcoal frame and a charcoal chip with an ivory dot and the word "Recording" (28px). No red: the parent's screen has three colours and brick is reserved for the key. Still the word every time, never colour alone. *Reason:* universal convention; the brand `--rec` red is too dark to see on the chip. It is a temporary state, not a status pill.
 6. **"I'm done" hidden for 15 s after playback starts** (design panel round 2), then shown as a grey secondary button. *Reason:* tremor double-taps would end the clip at once, and a visible button reads as "press me" before reactions build.
 7. **Onboarding and family nudges follow Duolingo patterns** (Edward, Dec 5): chunky 16px buttons with a 4px bottom edge, mascot with a radial gradient, gold streak colour, confetti on milestones, toasts may celebrate. *Reason:* Edward's brief; onboarding has to feel encouraging. The parent's screen stays calm.
 8. **Motion follows Apple**: spring easing on screens, sheets, toasts and progress; press-to-shrink (0.97) on buttons; everything stops under reduced motion. (Family app and onboarding only; the parent's screen follows 9.)
-9. **The parent's screen follows the ICP colour study** (Edward, Dec 5). Brightness contrast, not hue, is the lever:
+9. **The parent's screen follows the ICP colour study** (Edward, Dec 5), with the colours from identity v0.2 (1.4). Brightness contrast, not hue, is the lever. **Three colours only: ivory `#FBF6EE`, charcoal `#2A2630`, brick `#9E3524`.** The values below were 1.3's and are replaced by these (text 13.8:1 day / 11.8:1 evening `#F1E4D0`; brick key 6.5:1, ivory label on brick 6.5:1, below the study's 10:1 text target but chosen by the identity for a 30px bold word; check in user testing):
    - Always light; **no dark mode**, whatever the device setting. Warm light field `--sn-bg #FBF6EE`; **evening mode** after 5 pm warms it to `#F2E4CF` (circadian-lighting research).
    - Text `--sn-text #1F1A16` (16:1 day, 13.8:1 evening); secondary text `--sn-text-2 #3A3029` (≥10.3:1). Target ≈10:1 everywhere.
    - **One warm, saturated accent, used for nothing else:** brick red `--sn-accent #742A16` on the one big button only (white label 10.1:1).
@@ -133,6 +134,17 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
    - Each memory is the hero: one at a time, large, `object-fit: contain` on the plain warm field, never tinted or filtered, **no Ken Burns zoom** (removed in 1.3).
    - Colour is never the only cue: every state also has a word.
    *Reason:* dementia weakens faint light/dark discrimination early and blue perception fades first; busy or moving visuals can be misread as objects, holes or movement. Claims that specific colours calm or agitate are mostly unproven, so **test with real users at different stages before the palette is locked.**
+
+## Decisions in 1.4 (Dec 5)
+- **One identity for the whole product** (team board "Cognii logo draft and visual identity"): ivory ground, charcoal ink, brick for the one key per screen and the logo's dot. Family side adds warm grey (secondary text), ink blue (links, focus, Kin) and white cards on ivory.
+- **No dark mode anywhere**, family app included (the board shows only the light identity).
+- **Logo:** the ii mark (two people built like keys, right head in brick) and the `cogn` + mark wordmark in Nunito ExtraBold. Shown on the welcome screen and beside the Storyline and Family titles. New app icons: ivory ii on brick.
+- **Type:** Atkinson Hyperlegible 400/700 everywhere; Nunito ExtraBold for the wordmark only.
+- **Buttons are keys:** a solid darker base, no blur. Parent: the 200px key. Family: chunky buttons on a 4px brick base; the tab-bar camera button is a brick rounded square.
+- **Recording indicator** is charcoal, not red (override 5). The family camera's record ring and timer are brick, not iOS red.
+- Kin is recoloured deep ink blue; confetti and the streak chip use brand colours only (no gold).
+- Resolved open decisions: palette scope (whole brand) and recording red vs brick (no red).
+- Kept from the spec, not from the board: the parent's home shows the sender's face, not the photo, until the tap (the board's mock shows the photo with the key), so the first look is captured on camera.
 
 ## Decisions in 1.3 (Dec 5)
 - Parent setup ends with **one** Start tap: it unlocks sound and the wake lock and goes straight to the parent's home (v1 needed two taps).
@@ -146,8 +158,9 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
 - The parent-setup celebration has no confetti (rule 14). Kin stays there, as the family member is doing the setup.
 
 ## Open decisions for Edward
-- [ ] ICP palette scope: parent's screen only (current) or the whole brand, family app included (would drop the family app's blue accent and dark mode).
-- [ ] Recording red (#D92D20 frame, #FF5A47 dot) vs the brick button (#742A16): distinct in luminance, but both warm reds. Keep, or move recording to a near-black frame with the red dot only.
+- [x] ICP palette scope: whole brand (1.4, identity v0.2).
+- [x] Recording red vs brick: no red; charcoal indicator (1.4).
+- [ ] Self-host the fonts (now loaded from Google Fonts, so the phones need internet and Google sees the request).
 - [ ] User testing of the parent palette with people at different stages before locking it (the study's own caveat).
 
 - [x] Product name: **Cognii** (Edward, Dec 5).

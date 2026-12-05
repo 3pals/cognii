@@ -78,6 +78,10 @@ test('3. family takes a photo with a caption and sends it; the orb lights up wit
 test('4. parent taps See it; family shows Watching now within 2 s', async () => {
   await par.getByRole('button', { name: 'See it' }).click();
   await expect(par.locator('.rec')).toHaveText('Recording');
+  // the memory stays hidden while the camera is starting, so the first look is captured
+  const hiddenWhilePending = await par.evaluate(() => { const st = document.querySelector('.stage'); st.classList.add('pending');
+    const o = getComputedStyle(st.querySelector('img,video')).opacity; st.classList.remove('pending'); return o; });
+  expect(hiddenWhilePending).toBe('0');
   await expect(memRow(fam, 'Remember this?').locator('.pill')).toHaveText('Watching now', { timeout: 2000 });
 });
 

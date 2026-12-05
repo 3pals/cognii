@@ -15,6 +15,10 @@ const P = {
   tablet:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/>', spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>', send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'
 };
+// Logo (identity v0.2): two i's, two people, two keys. SVG fills take hex, so brand colours are repeated here.
+const BRAND = { ivory: '#FBF6EE', charcoal: '#2A2630', brick: '#9E3524' };
+const mark = (ink = BRAND.charcoal, dot = BRAND.brick, label = '') => `<svg class="mark" viewBox="0 0 62 92" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><circle cx="12" cy="12" r="12" fill="${ink}"/><rect y="32" width="24" height="60" rx="12" fill="${ink}"/><circle cx="50" cy="12" r="12" fill="${dot}"/><rect x="38" y="32" width="24" height="60" rx="12" fill="${ink}"/></svg>`;
+const wordmark = () => `<span class="wordmark" role="img" aria-label="Cognii"><span aria-hidden="true">cogn</span>${mark()}</span>`;
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const store = { get() { try { return JSON.parse(localStorage.getItem('cognii') || '{}'); } catch { return {}; } }, set(o) { try { localStorage.setItem('cognii', JSON.stringify(o)); } catch {} } };
@@ -45,13 +49,13 @@ function kin(mood = 'happy', cls = '') {
     : mood === 'wow' ? '<ellipse cx="60" cy="76" rx="7" ry="8" fill="#1C2024"/>' : '<path d="M46 72 Q60 84 74 72" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>';
   const eyes = mood === 'cheer' ? '<path d="M38 54 Q45 46 52 54M68 54 Q75 46 82 54" stroke="#1C2024" stroke-width="5" fill="none" stroke-linecap="round"/>'
     : '<g class="eye"><ellipse cx="45" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="46" cy="56" r="5" fill="#1C2024"/></g><g class="eye"><ellipse cx="75" cy="54" rx="8" ry="10" fill="#fff"/><circle cx="76" cy="56" r="5" fill="#1C2024"/></g>';
-  return `<svg class="kin ${cls}" viewBox="0 0 120 124" aria-hidden="true"><defs><radialGradient id="${id}" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#8FBCF6"/><stop offset="1" stop-color="#0A63D6"/></radialGradient></defs>
+  return `<svg class="kin ${cls}" viewBox="0 0 120 124" aria-hidden="true"><defs><radialGradient id="${id}" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#6A86A8"/><stop offset="1" stop-color="#2F4A6B"/></radialGradient></defs>
   <ellipse cx="60" cy="116" rx="30" ry="5" fill="rgba(0,0,0,.12)"/><circle cx="60" cy="62" r="48" fill="url(#${id})"/><ellipse cx="42" cy="34" rx="12" ry="7" fill="rgba(255,255,255,.4)" transform="rotate(-25 42 34)"/>
   <circle cx="34" cy="72" r="6" fill="#F7A1B5" opacity=".7"/><circle cx="86" cy="72" r="6" fill="#F7A1B5" opacity=".7"/>${eyes}${mouth}</svg>`;
 }
 function confetti(n = 80) {
   const c = document.createElement('div'); c.className = 'confetti';
-  const cols = ['#0A63D6', '#F5B70A', '#1E9A9A', '#8A5CD6', '#E07B24', '#2DB55D'];
+  const cols = [BRAND.brick, BRAND.charcoal, '#2F4A6B', '#6B6258', '#D9CAB3'];
   c.innerHTML = Array.from({ length: n }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.random() * cols.length | 0]};--dx:${(Math.random() - .5) * 200}px;--r:${Math.random() * 720}deg;animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * .4}s"></i>`).join('');
   document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
 }
@@ -89,7 +93,7 @@ window.addEventListener('hashchange', route);
 function welcome() {
   stopAll();
   app.innerHTML = `<div class="screen fade"><div class="welcome">${kin('happy', 'kin-lg')}
-   <h1>Cognii</h1><p>Share a moment with someone you love. See how it made them feel.</p></div>
+   <h1>${wordmark()}</h1><p>Share a moment with someone you love. See how it made them feel.</p></div>
    <div class="ob-foot">
     <a class="btn btn-primary chunky btn-block" href="#start">Get started</a>
     <a class="btn btn-secondary chunky btn-block" href="#join">I have a family code</a>
@@ -383,7 +387,7 @@ function storyline(f) {
       <div class="tl-t">${esc(m.caption || (m.kind === 'video' ? 'A video' : 'A photo'))}</div><div class="tl-m">From ${by.id === ME.memberId ? 'you' : esc(by.name)} · ${fmtT(m.sentAt)}${m.hidden ? ' · hidden' : ''}</div>${pill(m.status)}</div></div>
       ${r ? `<div class="tl-react"><button class="react-row" data-react="${r.id}"><span class="face"><video src="${r.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc(cn)}’s reaction · ${len(r.len)}</b><span class="s">${dayLabel(r.at)}, ${fmtT(r.at)}</span></span></button></div>` : ''}</div>`;
   }
-  return `<div class="fam-head"><div><h1 class="title">Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
+  return `<div class="fam-head"><div><h1 class="title">${mark()}Storyline</h1></div>${st.days ? `<span class="streak" aria-label="${st.days}-day family streak">${ic('flame')}${st.days}</span>` : ''}</div>
    <div class="ctx"><span class="dot ${f.parentOnline ? 'on' : ''}"></span>${esc(cn)}’s screen is ${f.parentOnline ? 'on' : 'off'}${f.paused ? ' · recording paused' : ''}</div>
    ${last ? `<div class="card hero"><div class="lbl">${esc(cn)}’s latest reaction</div><button class="react-row" data-react="${last.id}"><span class="face"><video src="${last.url}#t=0.1" muted playsinline preload="metadata"></video><span class="pl">${ic('play')}</span></span><span><b>${esc((lm && lm.caption) || 'Your memory')}</b><span class="s">${dayLabel(last.at)}, ${fmtT(last.at)} · ${len(last.len)}</span></span></button></div>` : ''}
    ${!st.sharedToday ? `<div class="card hero" style="display:flex;gap:14px;align-items:center">${kin('happy')}<div style="flex:1"><div class="lbl" style="margin:0 0 2px">${st.days ? `Share today to keep your ${st.days}-day streak` : 'Today’s idea'}</div><b>${esc(idea)}</b></div><button class="btn btn-primary" data-cam aria-label="Open camera">${ic('camera')}</button></div>` : ''}
@@ -392,7 +396,7 @@ function storyline(f) {
 }
 function people(f) {
   const cn = f.parent.callName; const link = `${location.origin}/#join/${f.code}`; const setup = `${location.origin}/#setup/${f.code}`;
-  return `<div class="fam-head"><h1 class="title">Family</h1></div><div class="ctx">${esc(f.parent.name)}’s family · code <b style="color:var(--text);letter-spacing:.08em">${f.code}</b></div>
+  return `<div class="fam-head"><h1 class="title">${mark()}Family</h1></div><div class="ctx">${esc(f.parent.name)}’s family · code <b style="color:var(--text);letter-spacing:.08em">${f.code}</b></div>
    <div class="card list">
     <div class="li"><span class="avatar">${ic('tablet')}</span><span class="grow"><b>${esc(cn)} · ${esc(f.parent.name)}</b><span class="s">${f.parentOnline ? 'Screen is on now' : 'Screen is off'}</span></span>${f.paused ? `<span class="pill p-info">${ic('pause')}Paused</span>` : f.parentOnline ? `<span class="pill p-success">${ic('check')}Ready</span>` : `<span class="pill p-warning">${ic('clock')}Offline</span>`}</div>
     ${f.members.map((m) => `<div class="li">${av(m)}<span class="grow"><b>${esc(m.name)}${m.id === ME.memberId ? ' (you)' : ''}</b><span class="s">${esc(m.relation)}</span></span></div>`).join('')}
@@ -463,7 +467,7 @@ async function openCamera(facing = 'environment') {
    <div class="cam-top"><button class="cam-btn" data-c="close" aria-label="Close camera">${ic('x')}</button><button class="cam-btn" data-c="flip" aria-label="Switch camera">${ic('flip')}</button></div>
    <div class="cam-hint" id="camHint">Tap for photo · hold for video</div>
    <div class="cam-bottom"><label class="cam-btn" aria-label="Choose from library" style="cursor:pointer">${ic('image')}<input type="file" accept="image/*,video/*" class="sr" id="lib"></label>
-    <button class="shutter" id="shut" aria-label="Take photo. Hold to record video."><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" stroke="#FF3B30" stroke-width="5" stroke-dasharray="245" stroke-dashoffset="245" id="ring"/></svg><i></i></button>
+    <button class="shutter" id="shut" aria-label="Take photo. Hold to record video."><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" fill="none" style="stroke:var(--brick)" stroke-width="5" stroke-dasharray="245" stroke-dashoffset="245" id="ring"/></svg><i></i></button>
     <span style="width:48px"></span></div>`;
   document.body.appendChild(el); app.inert = true;
   cam = { el, facing, stream: null, blob: null, rec: null };
@@ -563,6 +567,9 @@ async function shrinkPhoto(file) {
 const PS = { started: false, state: 'home', mid: null, rec: null, stream: null, chunks: [], t0: 0, timers: [] };
 let wake = null, actx = null;
 const REL = { Daughter: 'Your daughter', Son: 'Your son', Grandchild: 'Your grandchild', Partner: 'Your partner' };
+// The parent's one key: brick rounded square on a solid base, the ii glyph in ivory, the word underneath.
+const keyBtn = (word, attrs = '', glyph = mark(BRAND.ivory, BRAND.ivory)) => `<div class="key-wrap"><button class="key" ${attrs} aria-label="${esc(word)}"><span class="face">${glyph}</span></button><p class="key-word" aria-hidden="true">${esc(word)}</p></div>`;
+const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="#FBF6EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sentence = (m) => { const b = memberById(m.from); const r = REL[b.relation]; return `${r ? r + ' ' : ''}${b.name} sent you ${m.kind === 'video' ? 'a video' : 'a photo'}`; };
 const nextNew = () => F.memories.filter((m) => (m.status === 'unseen' || m.status === 'watching') && !m.hidden).sort((a, b) => a.sentAt - b.sentAt)[0];
 const favourite = () => F.memories.filter((m) => m.status === 'reacted' && !m.hidden).sort((a, b) => b.sentAt - a.sentAt)[0];
@@ -577,7 +584,7 @@ async function parentApp() {
   onEvent = (e) => { if (e.type === 'memory:new' && PS.started) { chime(); haptic([20, 80, 20]); if (PS.state === 'home' || PS.state === 'done') { PS.state = 'home'; renderParent(true); } } };
   if (!PS.started) {
     const cn = F.parent.callName;
-    app.innerHTML = `<div class="sn"><div class="start-screen"><div class="orb"><div class="core">${ic('heart')}</div></div><p class="sn-say">${esc(F.parent.name)}’s screen</p></div><button class="big" id="go">${ic('play')}Start</button><p class="sn-hint">Tap once to turn on sound for ${esc(cn)}</p></div>`;
+    app.innerHTML = `<div class="sn"><div class="start-screen"><p class="sn-say">${esc(F.parent.name)}’s screen</p>${keyBtn('Start', 'id="go"')}<p class="sn-hint">Tap once to turn on sound for ${esc(cn)}</p></div></div>`;
     $('#go').addEventListener('click', () => { startParent(); renderParent(); }, { once: true });
     return;
   }
@@ -603,7 +610,7 @@ function renderParent(arrive) {
     <p class="sn-say">${m ? esc(sentence(m)) : `Good ${partOfDay()}, ${esc(F.parent.name)}`}</p>
     ${!m && !fav ? `<p class="sn-hint" style="margin:0">Your family will send something soon</p>` : ''}
    </div>
-   ${m || fav ? `<div><button class="big" data-p="${m ? m.id : fav.id}">${ic(m ? 'play' : 'heart')}${m ? 'See it' : 'Show me a memory'}</button>${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;
+   ${m || fav ? `<div>${keyBtn(m ? 'See it' : 'Show me a memory', `data-p="${m ? m.id : fav.id}"`)}${!F.paused ? `<p class="sn-hint">${esc(m ? by.name : 'Your family')} will see your face and hear your voice</p>` : ''}</div>` : ''}</div>`;
   const b = app.querySelector('[data-p]'); if (b) b.addEventListener('click', () => watch(b.dataset.p), { once: true });
   if (arrive && m) say(sentence(m));
 }
@@ -673,7 +680,7 @@ async function finishWatch() {
   } else postJSON(`/api/families/${ME.code}/memories/${m.id}/status`, { status: 'seen' }).catch(() => {});
   m.status = captured ? 'reacted' : (m.status === 'reacted' ? 'reacted' : 'seen');
   PS.state = 'done';
-  app.innerHTML = `<div class="sn" data-home style="cursor:pointer">${dayLine()}<div class="sn-mid"><div class="orb done"><div class="core">${ic('heart')}</div></div><p class="sn-say">${captured ? `${esc(by.name)} will see how you felt` : `That was from ${esc(by.name)}`}</p></div></div>`;
+  app.innerHTML = `<div class="sn" data-home style="cursor:pointer">${dayLine()}<div class="sn-mid">${captured ? `<div class="key-wrap"><div class="key static"><span class="face">${tick}</span></div></div>` : `<div class="orb"><div class="core">${by.avatar ? `<img src="${by.avatar}" alt="">` : ic('heart')}</div></div>`}<p class="sn-say">${captured ? `${esc(by.name)} will see how you felt` : `That was from ${esc(by.name)}`}</p></div></div>`;
   const home = () => { if (PS.state !== 'done') return; PS.state = 'home'; renderParent(); };
   app.querySelector('[data-home]').addEventListener('click', home);
   PS.timers.push(setTimeout(home, 8000));
