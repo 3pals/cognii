@@ -22,7 +22,7 @@ A family member takes a photo or video live in the app and sends it. The parent'
 1. **Family phone:** Get started, then answer Kin's questions and take a selfie. You get a family code and a QR code.
 2. **Parent's phone or tablet:** scan the QR (or open the link, tap "Set up Mom or Dad's screen" and type the code). Allow the camera once, then tap Start (one tap: it turns on sound and keeps the screen awake).
 3. **Family phone:** tap the round camera button. Tap for a photo or hold for a video, then tap **Send to Dad**.
-4. **Parent:** the orb shows your face and the screen says "Your son … sent you a photo". Tap **See it**. Their reaction records while it plays.
+4. **Parent:** the orb shows your face and the screen says "Your son … sent you a photo". Tap the key (**Tap to see**). Their reaction records while it plays. No camera in the app? Use **Phone camera** or **Library** beside the shutter.
 5. **Family phone:** "Dad is watching now", then confetti: "Dad reacted". Tap **Watch**.
 
 More family members join with **I have a family code** or the invite QR in the Family tab.

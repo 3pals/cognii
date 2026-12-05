@@ -1,6 +1,7 @@
 # PRODUCT_SPEC_cognii.md
 
-**Version:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
+**Version:** 1.5 · 2026-12-05 (Cindy's visual identity summary and Gilbert's screen feedback: 6-step onboarding, "Camera and sound on", tick + name when shared, a still family photo at home, the phone's own camera and library)
+**Earlier:** 1.4 · 2026-12-05 (team identity v0.2 across the whole product: ivory, charcoal, brick; the ii logo; Atkinson Hyperlegible; the parent's one key; no dark mode anywhere)
 **Earlier:** 1.3 · 2026-12-05 (parent's screen rebuilt on the ICP colour study: warm light, ≥10:1 text, brick-red button, no blue, glow or looping motion; one Start tap; upload retries; Reset demo)
 **Earlier:** 1.2 · 2026-12-05 (named Cognii; live two-phone app; Duolingo-style onboarding; Apple-style motion)
 **Closest existing app:** BeReal (live, in-the-moment capture, both sides of the moment, no filters). Cognii's twist: the second camera is the parent's face reacting.
@@ -39,9 +40,9 @@ Turn a family photo into a captured, saved, shareable moment of recognition and 
 
 | Screen | Primary action |
 | --- | --- |
-| Senior · Home | **See it** (something new) or **Show me a memory** (nothing new: replays a favourite). One tap plays the memory **and** starts camera + mic, so the first moment of recognition is captured. |
+| Senior · Home | **Tap to see** (something new) or **Tap for a memory** (nothing new: replays a favourite). One tap plays the memory **and** starts camera + mic, so the first moment of recognition is captured. |
 | Senior · Playing | No button for the first 15 seconds (tremor double-taps), then a grey **I'm done**. The story also ends by itself. |
-| Senior · Done | No button. Tap anywhere or wait 8 seconds to return home. |
+| Senior · Done | No button. The key shows a tick and the sender's name; tap anywhere or wait 3 seconds to return home. |
 | Family · Storyline | Play a reaction (per entry). Screen-level: **Share a memory** |
 | Family · Share | One button that changes with the step: **Choose photos** → **Add details** → **Preview for Dad** → **Send to Dad** |
 | Community · Circle | **Share with the circle** |
@@ -60,9 +61,9 @@ Turn a family photo into a captured, saved, shareable moment of recognition and 
 2. They pick who gets it ("Dad · Roberto"). Only the people they choose receive it, never everybody.
 3. **AI arranges it:** 5 photos become one slow, self-playing story (about 4 seconds a photo, gentle zoom) with one large caption: "The picnic at Stanley Park · Summer 1998". The senior never swipes. *(Prototype: rule-based. Build: Claude API writes the caption and orders the photos by event type.)*
 4. Family sees **Preview for Dad** exactly as Dad will see it → **Send to Dad**. Toast: "Sent to Dad."
-5. Senior's screen: the orb shows Maya's selfie (or her initial) in a thick dark ring (not the photo, so the first look happens on camera), "Your daughter Maya sent you photos" → **See it**. Under the button: "Maya will see your face and hear your voice."
-6. One tap: the story plays, the front camera and mic record, and a red "Recording" label is always visible.
-7. The story ends (or they tap **I'm done** after 15 s) → "Maya will see how you felt" → home.
+5. Senior's screen: the orb shows Maya's selfie (or her initial) in a thick dark ring (not the photo, so the first look happens on camera), "Your daughter Maya sent you photos" → **Tap to see**. Under the button: "Maya will see your face and hear your voice."
+6. One tap (with a soft tap sound): the memory fills the screen, the front camera and mic record, and "Camera and sound on" is always visible.
+7. The story ends (or they tap **I'm done** after 15 s) → the key with a tick and "Maya" → home after 3 s.
 8. Family storyline: the entry flips from **Not seen yet** to **Reacted**, with the clip, its length, the time, and "Watched once".
 
 ### B. Nothing new today
@@ -102,28 +103,28 @@ Circle ──< Membership >─────┘     Memory.sharedBy → Family mem
 
 ## 10. Privacy and consent (judges will ask)
 
-- Recording is never secret. It is agreed at setup (by the senior, or the person who makes decisions for them), the camera runs only while a memory plays, and a red **Recording** label is on screen every time.
+- Recording is never secret. It is agreed at setup (by the senior, or the person who makes decisions for them), the camera runs only while a memory plays, and **Camera and sound on** is on screen every time. Under the parent's key: "Maya will see your face and hear your voice."
 - Clips are shared only with that senior's family circle. No public feed (unlike BeReal).
 - The family can delete any clip.
 
 ---
 
 ## Live app (v1.2)
-- Two phones, live: family captures a photo or video in the app, sends it, and the parent's screen lights up within a second. "Watching now" shows on the family phone when the parent taps See it; the reaction clip arrives when it ends.
+- Two phones, live: family captures a photo or video in the app, sends it, and the parent's screen lights up within a second. "Watching now" shows on the family phone when the parent taps the key; the reaction clip arrives when it ends.
 - Onboarding per user, Duolingo-style (one question per screen, progress bar, mascot "Kin", chunky buttons, celebration, family streak): **Start a family**, **Join with a code**, **Set up Mom or Dad's screen** (camera allowed once here, never asked of the parent).
-- Mascot "Kin" is an original character (a small blue orb with a face). It appears in family onboarding and nudges only, never on the parent's screen.
+- Mascot "Kin" is an original character (a flat sand-coloured orb with a charcoal outline and face, 1.5). It appears in family onboarding and nudges only, never on the parent's screen.
 
 ## Overrides of the design system (with reasons)
 
 Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding and the family app. Everything else follows `DESIGN_SYSTEM.md` 2.0 unchanged.
 
-1. **Type scale (senior)** (1.4): Atkinson Hyperlegible 400/700, **28px minimum**. Day name 34/700, date line 28/400, sentence 30/700, key word 30/700, caption 32/700, sender and hint 28/400, Recording chip 28/700. *Reason:* older eyes and cognitive load. Precedence rule 1 (user workflow) beats the 14px body default.
+1. **Type scale (senior)** (1.4): Atkinson Hyperlegible 400/700, **28px minimum**. Day name 34/700, date line 28/400, sentence 30/700, key word 30/700, caption 32/700, sender and hint 28/400, "Camera and sound on" chip 28/700 (wraps to two lines on narrow phones rather than shrinking). *Reason:* older eyes and cognitive load. Precedence rule 1 (user workflow) beats the 14px body default.
 2. **The key (senior)** (1.4, replaces the full-width 96px button): the app icon made big enough to press. Brick rounded square with 25% corners, `min(200px, 52vw, 26dvh)`, centred in the lower third, ivory ii glyph, a solid darker base 7% of its height, the word underneath. *Reason:* the identity board ("the brand is the thing you tap"); tremor and low dexterity, so far above the 44pt floor. "I'm done" stays a full-width 96px secondary button (sand fill, 3px charcoal outline).
 3. **The orb** (changed in 1.3): a still circle is the senior home's single focal point. Idle: warm fill, 3px dark outline, a heart. Something new: the sender's selfie inside an 8px near-black ring, arriving once with a slow 1.2s fade (no loop). No blue, no glow, no breathing. *Reason:* ICP colour study (override 9): blue perception fades first, glows and looping motion can be read as objects or movement. It replaces text the senior can't process.
 4. **No navigation, no status pills, no numbers on the senior screen**, except the date in the orientation line ("Saturday · Morning · December 5"). *Reason:* the senior reacts, they don't read or choose; the date is a standard dementia orientation aid.
-5. **Recording** (1.4): a 4px charcoal frame and a charcoal chip with an ivory dot and the word "Recording" (28px). No red: the parent's screen has three colours and brick is reserved for the key. Still the word every time, never colour alone. *Reason:* universal convention; the brand `--rec` red is too dark to see on the chip. It is a temporary state, not a status pill.
+5. **Recording** (1.4): a 4px charcoal frame and a charcoal chip with an ivory dot and the words "Camera and sound on" (28px, 1.5). No red: the parent's screen has three colours and brick is reserved for the key. Still the word every time, never colour alone. *Reason:* universal convention; the brand `--rec` red is too dark to see on the chip. It is a temporary state, not a status pill.
 6. **"I'm done" hidden for 15 s after playback starts** (design panel round 2), then shown as a grey secondary button. *Reason:* tremor double-taps would end the clip at once, and a visible button reads as "press me" before reactions build.
-7. **Onboarding and family nudges follow Duolingo patterns** (Edward, Dec 5): chunky 16px buttons with a 4px bottom edge, mascot with a radial gradient, gold streak colour, confetti on milestones, toasts may celebrate. *Reason:* Edward's brief; onboarding has to feel encouraging. The parent's screen stays calm.
+7. **Onboarding and family nudges follow Duolingo patterns** (Edward, Dec 5): chunky 16px buttons with a 4px bottom edge, flat mascot (no gradient, 1.5), gold streak colour, confetti on milestones, toasts may celebrate. *Reason:* Edward's brief; onboarding has to feel encouraging. The parent's screen stays calm.
 8. **Motion follows Apple**: spring easing on screens, sheets, toasts and progress; press-to-shrink (0.97) on buttons; everything stops under reduced motion. (Family app and onboarding only; the parent's screen follows 9.)
 9. **The parent's screen follows the ICP colour study** (Edward, Dec 5), with the colours from identity v0.2 (1.4). Brightness contrast, not hue, is the lever. **Three colours only: ivory `#FBF6EE`, charcoal `#2A2630`, brick `#9E3524`.** The values below were 1.3's and are replaced by these (text 13.8:1 day / 11.8:1 evening `#F1E4D0`; brick key 6.5:1, ivory label on brick 6.5:1, below the study's 10:1 text target but chosen by the identity for a 30px bold word; check in user testing):
    - Always light; **no dark mode**, whatever the device setting. Warm light field `--sn-bg #FBF6EE`; **evening mode** after 5 pm warms it to `#F2E4CF` (circadian-lighting research).
@@ -134,6 +135,21 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
    - Each memory is the hero: one at a time, large, `object-fit: contain` on the plain warm field, never tinted or filtered, **no Ken Burns zoom** (removed in 1.3).
    - Colour is never the only cue: every state also has a word.
    *Reason:* dementia weakens faint light/dark discrimination early and blue perception fades first; busy or moving visuals can be misread as objects, holes or movement. Claims that specific colours calm or agitate are mostly unproven, so **test with real users at different stages before the palette is locked.**
+
+## Decisions in 1.5 (Dec 5)
+From Cindy's "Cognii Visual Identity Summary" and Gilbert's "Cognii screens — family and parent" feedback.
+- **Family onboarding is 6 steps**, not 10: name (Kin greets here), who it's for, relation, their first name, selfie (optional, "Skip for now"), consent. The separate Kin intro, memory level, interests and goal screens are gone.
+- **Interests are asked later, in context**: a Storyline card "What does Dad love?" opens a sheet with chips, **Something else…** (free text) and **Skip**. Saved interests feed the idea cards.
+- **Kin** is a flat sand orb with a charcoal outline and eyes (no blue, no gradient), so onboarding matches the brand.
+- **Parent key words include "Tap"** (Cindy): **Tap to start**, **Tap to see**, **Tap for a memory**. A soft tap sound plays on press.
+- **"Camera and sound on"** replaces "Recording" on the parent's screen (Cindy's button states).
+- **Shared state**: the key turns into a tick with the sender's first name under it, then home after 3 s. "Maya will see how you felt" and "That was from Leo" are gone. With recording paused it goes straight home.
+- **Playback**: the memory fills the view; no caption or sender line under it.
+- **Home when nothing is new**: one still photo the family already shared, above the greeting, the same photo for a whole hour, one slow fade when it changes. Gilbert asked for a slideshow; a still photo keeps the spec's "no carousels, no looping motion" rule.
+- **Send from anywhere on the phone**: the family camera has **Phone camera** (opens the phone's own camera app) and **Library** beside the shutter, both labelled. Photos and videos (including iPhone .mov) go through the same review and send; videos over 300 MB are refused with a plain message. Both work even while the in-app camera's permission prompt is open.
+- If the parent's screen can't reach the server it says "Your screen will be ready in a moment" and retries every 5 s.
+- **Kept on purpose**: "Your family will see your face and hear your voice" under the key and the "Camera and sound on" chip stay. Gilbert asked to drop the consent wording; recording is never secret.
+- **Not done, with reasons**: a halo when the key is pressed (the screen must change inside the tap so iPhone plays the video with sound, so a halo would never be seen); automatic end of reaction, dedicated parent device and back-dated photos are Later.
 
 ## Decisions in 1.4 (Dec 5)
 - **One identity for the whole product** (team board "Cognii logo draft and visual identity"): ivory ground, charcoal ink, brick for the one key per screen and the logo's dot. Family side adds warm grey (secondary text), ink blue (links, focus, Kin) and white cards on ivory.
@@ -167,5 +183,5 @@ Overrides 1–6 apply to the **senior screen only**; 7–8 apply to onboarding a
 - [ ] What makes it stand out from GrandPad, Facebook Portal-style frames, and reminiscence apps (needed for `BRAND_cognii.md` §01).
 - [ ] Senior device default: tablet on a stand (recommended in the spec) or the senior's own phone.
 - [ ] Whether the senior can also start a recording with no memory ("Say something to Maya").
-- [ ] Senior button label: "See it" (current) or Edward's original "Capture my emotion" (reviewers found it abstract and it invites "do you run emotion AI?").
+- [x] Senior button label: "Tap to see" / "Tap for a memory" (1.5, Cindy: the word "Tap" on the key).
 - [ ] Red ring while recording: keep it (clear consent signal) or drop it and keep only the dot + word (less alarming).

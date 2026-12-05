@@ -101,6 +101,13 @@ app.post('/api/families/:code/paused', (req, res) => {
   f.paused = !!req.body.paused; push(f, { type: 'paused', paused: f.paused }); res.json(view(f));
 });
 
+// What the parent loves: asked later, in context, never required. Feeds the "today's idea" prompts.
+app.post('/api/families/:code/loves', (req, res) => {
+  const f = fam(req, res); if (!f) return;
+  f.parent.loves = (Array.isArray(req.body.loves) ? req.body.loves : []).map((x) => clean(x, 30)).filter(Boolean).slice(0, 12);
+  push(f, null); res.json(view(f));
+});
+
 // --- memories ---
 app.post('/api/families/:code/memories', raw, (req, res) => {
   const f = fam(req, res); if (!f) return;
